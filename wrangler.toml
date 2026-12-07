@@ -14,5 +14,5 @@ crons = ["* * * * *", "0 */12 * * *", "0 0 */7 * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "hinews-cf"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "c7245cbd-79f7-4456-9e94-227b02ee1033"
 migrations_dir = "migrations"
