@@ -17,9 +17,8 @@ database_name = "hinews-cf"
 database_id = "c7245cbd-79f7-4456-9e94-227b02ee1033"
 migrations_dir = "migrations"
 
-[limits]
-cpu_ms = 1000
-subrequests = 100
-
 [observability]
 enabled = true
+
+[limits]
+subrequests = 100
