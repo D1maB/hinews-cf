@@ -2,36 +2,43 @@
   {
     "id": "wccftech",
     "name": "Wccftech",
-    "url": "https://wccftech.com/feed/"
+    "url": "https://wccftech.com/feed/",
+    "enabled": true
   },
   {
     "id": "techpowerup",
     "name": "TechPowerUp",
-    "url": "https://www.techpowerup.com/rss/news"
+    "url": "https://www.techpowerup.com/rss/news",
+    "enabled": true
   },
   {
     "id": "techspot",
     "name": "TechSpot",
-    "url": "https://www.techspot.com/backend.xml"
+    "url": "https://www.techspot.com/backend.xml",
+    "enabled": true
   },
   {
     "id": "hothardware",
     "name": "HotHardware",
-    "url": "https://hothardware.com/rss"
+    "url": "https://hothardware.com/rss",
+    "enabled": false
   },
   {
     "id": "techradar-components",
     "name": "TechRadar — components",
-    "url": "https://www.techradar.com/rss"
+    "url": "https://www.techradar.com/rss",
+    "enabled": false
   },
   {
     "id": "gamersnexus",
     "name": "GamersNexus",
-    "url": "https://www.gamersnexus.net/rss.xml"
+    "url": "https://www.gamersnexus.net/rss.xml",
+    "enabled": false
   },
   {
     "id": "tweaktown",
     "name": "TweakTown",
-    "url": "https://www.tweaktown.com/news-feed/"
+    "url": "https://www.tweaktown.com/news-feed/",
+    "enabled": false
   }
 ]

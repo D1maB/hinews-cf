@@ -13,17 +13,24 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function isFeedConfig(value: unknown): value is FeedConfig {
   const record = asRecord(value);
-  return (
-    record !== null &&
-    typeof record.id === 'string' &&
-    typeof record.name === 'string' &&
-    typeof record.url === 'string'
-  );
+  if (
+    record === null ||
+    typeof record.id !== 'string' ||
+    typeof record.name !== 'string' ||
+    typeof record.url !== 'string'
+  ) {
+    return false;
+  }
+  return record.enabled === undefined || typeof record.enabled === 'boolean';
+}
+
+function isEnabledFeed(feed: FeedConfig): boolean {
+  return feed.enabled !== false;
 }
 
 /** Built-in sources loaded from `sites.json`. */
 export const DEFAULT_FEEDS: FeedConfig[] = Array.isArray(sitesFromJson)
-  ? sitesFromJson.filter(isFeedConfig)
+  ? sitesFromJson.filter(isFeedConfig).filter(isEnabledFeed)
   : [];
 
 function applyLocalFeedsUrl(
@@ -44,14 +51,14 @@ export function getFeeds(
 ): FeedConfig[] {
   const raw = env.FEEDS;
   if (Array.isArray(raw)) {
-    const feeds = raw.filter(isFeedConfig);
+    const feeds = raw.filter(isFeedConfig).filter(isEnabledFeed);
     if (feeds.length > 0) return applyLocalFeedsUrl(feeds, env.LOCAL_FEEDS_URL);
   }
   if (typeof raw === 'string') {
     try {
       const parsed: unknown = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const feeds = parsed.filter(isFeedConfig);
+        const feeds = parsed.filter(isFeedConfig).filter(isEnabledFeed);
         if (feeds.length > 0)
           return applyLocalFeedsUrl(feeds, env.LOCAL_FEEDS_URL);
       }

@@ -2,6 +2,8 @@ export interface FeedConfig {
   id: string;
   name: string;
   url: string;
+  /** When false, the feed is skipped during ingestion. Defaults to enabled. */
+  enabled?: boolean;
 }
 
 /** A normalized news item parsed from a feed. */

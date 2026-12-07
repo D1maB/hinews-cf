@@ -56,15 +56,55 @@ test('rewrites feed URLs to local files when LOCAL_FEEDS_URL is set', () => {
   ]);
 });
 
+test('skips feeds disabled with enabled: false', () => {
+  const feeds = getFeeds({
+    FEEDS: JSON.stringify([
+      { id: 'on', name: 'On', url: 'https://on.example/feed', enabled: true },
+      {
+        id: 'off',
+        name: 'Off',
+        url: 'https://off.example/feed',
+        enabled: false,
+      },
+      { id: 'default', name: 'Default', url: 'https://default.example/feed' },
+    ]),
+  });
+
+  assert.deepEqual(feeds, [
+    { id: 'on', name: 'On', url: 'https://on.example/feed', enabled: true },
+    { id: 'default', name: 'Default', url: 'https://default.example/feed' },
+  ]);
+});
+
+test('falls back to built-in feeds when override has only disabled entries', () => {
+  assert.deepEqual(
+    getFeeds({
+      FEEDS: JSON.stringify([
+        {
+          id: 'off',
+          name: 'Off',
+          url: 'https://off.example/feed',
+          enabled: false,
+        },
+      ]),
+    }),
+    DEFAULT_FEEDS,
+  );
+});
+
 test('isUrlValid falls back to GET when HEAD is not allowed', async (t) => {
   const calls: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (_input: unknown, init?: RequestInit) => {
-    calls.push(String(init?.method ?? 'GET'));
-    if (init?.method === 'HEAD') {
-      return new Response('', { status: 405 });
-    }
-    return new Response('', { status: 200 });
-  });
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (_input: unknown, init?: RequestInit) => {
+      calls.push(String(init?.method ?? 'GET'));
+      if (init?.method === 'HEAD') {
+        return new Response('', { status: 405 });
+      }
+      return new Response('', { status: 200 });
+    },
+  );
 
   assert.equal(await isUrlValid('https://example.com/story'), true);
   assert.deepEqual(calls, ['HEAD', 'GET']);

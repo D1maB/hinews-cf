@@ -129,7 +129,8 @@ needed for local development; it is only required for deployment.
 
 The source list lives in `sites.json` and defaults to the built-in PC hardware and gaming
 sources, but can be overridden by setting the `FEEDS` environment variable to a JSON array of
-`{ id, name, url }` objects (e.g. via Wrangler vars).
+`{ id, name, url }` objects (e.g. via Wrangler vars). Set `"enabled": false` on a site entry
+to disable it without removing it from the list.
 
 On every ingestion the worker fetches each configured feed over HTTP and parses RSS/XML and
 JSON feed entries using libraries (`fast-xml-parser` for XML, built-in JSON parsing for JSON
