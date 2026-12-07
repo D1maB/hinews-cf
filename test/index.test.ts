@@ -58,13 +58,6 @@ function mockRssFetch(t: TestContext, body = RSS_XML): void {
   });
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
 function runScheduled(env: Env, cron: string): Promise<unknown> {
   let pending: Promise<unknown> | undefined;
   worker.scheduled({ cron } as ScheduledController, env, {
@@ -255,64 +248,4 @@ test('temporary ingest endpoint runs the same ingestion as the scheduled default
   assert.equal(response.status, 200);
   assert.equal(db.rows.size, 2);
   assert.equal(result.inserted, 2);
-});
-
-test('temporary publish endpoint publishes a stored item by id', async (t) => {
-  t.mock.method(console, 'log', () => {});
-  const db = createFakeDb([
-    {
-      feed_id: 'kitguru',
-      feed_name: 'KitGuru',
-      title: 'Test story',
-      url: 'https://example.com/test',
-      status: 'scheduled',
-      scheduled_at: '2020-01-01T00:00:00.000Z',
-      score: 60,
-    },
-  ]);
-  const env: Env = {
-    DB: db,
-    BSKY_ENABLED: true,
-    BSKY_HANDLE: 'hinews.bsky.social',
-    BSKY_APP_PASSWORD: 'app-password',
-  };
-
-  const calls: Array<{ url: string; init?: RequestInit }> = [];
-  t.mock.method(
-    globalThis,
-    'fetch',
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      calls.push({ url, init });
-
-      if (url.includes('app.bsky.actor.createSession')) {
-        return jsonResponse({
-          accessJwt: 'bsky-access-token',
-          refreshJwt: 'bsky-refresh-token',
-        });
-      }
-      if (url.includes('app.bsky.feed.post')) {
-        return jsonResponse({
-          ok: true,
-          result: {
-            message: { uri: 'at://did:plc:test/app.bsky.feed.post/1' },
-          },
-        });
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    },
-  );
-
-  const response = await worker.fetch(
-    new Request('https://example.com/tmp/publish?id=1', { method: 'POST' }),
-    env,
-  );
-  const result = (await response.json()) as { published: number };
-
-  assert.equal(response.status, 200);
-  assert.equal(result.published, 1);
-  assert.equal(calls.length, 2);
-  const item = db.rows.get('https://example.com/test');
-  assert.equal(item?.status, 'published');
-  assert.equal(item?.bsky_published, 1);
 });

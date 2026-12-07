@@ -42,7 +42,7 @@ cron:
 	curl "http://localhost:8787/__scheduled?cron=0+*/12+*+*+*"
 
 ps:
-	curl -s -X POST "http://localhost:8787/tmp/publish?id=$(PS_ITEM)"
+	$(DOCKER_COMPOSE) run --rm tools npx tsx scripts/post-item.ts $(PS_ITEM)
 
 re:
 	$(DOCKER_COMPOSE) down && $(DOCKER_COMPOSE) up -d --build app

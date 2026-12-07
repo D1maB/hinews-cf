@@ -4,11 +4,10 @@ import {
   getLastSync,
   deletePublished,
   sortByScheduled,
-  getItemById,
 } from './store.js';
 import { ingestNews } from './ingest.js';
 import { renderPage } from './render.js';
-import { publishScheduled, publishItem } from './publish.js';
+import { publishScheduled } from './publish.js';
 import type { Env } from './types.js';
 
 async function handleRequest(env: Env): Promise<Response> {
@@ -32,9 +31,6 @@ async function runScheduledIngestion(env: Env) {
 
 /** Temporary endpoint that triggers the same ingestion run as the default cron. */
 const TEMP_INGEST_PATH = '/tmp/ingest';
-
-/** Temporary endpoint that publishes a stored item by id to the socials. */
-const TEMP_PUBLISH_PATH = '/tmp/publish';
 
 function handleScheduled(
   controller: ScheduledController,
@@ -64,20 +60,6 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === TEMP_INGEST_PATH) {
       const result = await runScheduledIngestion(env);
-      return new Response(JSON.stringify(result), {
-        headers: { 'content-type': 'application/json' },
-      });
-    }
-    if (url.pathname === TEMP_PUBLISH_PATH) {
-      const itemId = Number(url.searchParams.get('id') ?? '');
-      const item = await getItemById(env.DB, itemId);
-      if (!item) {
-        return new Response(
-          JSON.stringify({ error: `Item ${itemId} not found` }),
-          { status: 404, headers: { 'content-type': 'application/json' } },
-        );
-      }
-      const result = await publishItem(env, item);
       return new Response(JSON.stringify(result), {
         headers: { 'content-type': 'application/json' },
       });
