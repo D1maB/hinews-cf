@@ -157,57 +157,71 @@ async function postToBluesky(env: Env, item: StoredItem): Promise<void> {
 }
 
 /**
- * Publish due items to every enabled destination.
+ * Publish a single stored item to every enabled destination.
  *
  * Each destination is recorded independently, so a retry only reposts to the
  * destinations that have not succeeded yet. An item is marked `published`
  * once every enabled destination has accepted it.
  */
-export async function publishScheduled(
+export async function publishItem(
   env: Env,
+  item: StoredItem,
 ): Promise<{ published: number }> {
-  const due = await getDueItems(env.DB);
   const targets = enabledTargets(env);
-
   if (targets.length === 0) {
-    if (due.length > 0) {
+    if (item.status === 'scheduled') {
       console.error('No publishing destination is enabled or configured');
     }
     return { published: 0 };
   }
 
+  let allSucceeded = true;
+
+  for (const target of targets) {
+    if (isPublishedTo(item, target)) continue;
+
+    try {
+      if (target === 'telegram') {
+        await postToTelegram(env, item);
+      } else {
+        await postToBluesky(env, item);
+      }
+      await markTargetPublished(env.DB, item.url, target);
+      if (target === 'telegram') {
+        item.telegram_published = 1;
+      } else {
+        item.bsky_published = 1;
+      }
+    } catch (error) {
+      allSucceeded = false;
+      console.error(
+        `Failed to publish ${item.url} to ${target}:`,
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  if (allSucceeded) {
+    const changed = await markPublished(env.DB, item.url);
+    if (changed > 0) {
+      return { published: 1 };
+    }
+  }
+
+  return { published: 0 };
+}
+
+/** Publish due items to every enabled destination. */
+export async function publishScheduled(
+  env: Env,
+): Promise<{ published: number }> {
+  const due = await getDueItems(env.DB);
   let publishedCount = 0;
 
   for (const item of due) {
-    let allSucceeded = true;
-
-    for (const target of targets) {
-      if (isPublishedTo(item, target)) continue;
-
-      try {
-        if (target === 'telegram') {
-          await postToTelegram(env, item);
-        } else {
-          await postToBluesky(env, item);
-        }
-        await markTargetPublished(env.DB, item.url, target);
-        if (target === 'telegram') {
-          item.telegram_published = 1;
-        } else {
-          item.bsky_published = 1;
-        }
-      } catch (error) {
-        allSucceeded = false;
-        console.error(
-          `Failed to publish ${item.url} to ${target}:`,
-          error instanceof Error ? error.message : error,
-        );
-      }
-    }
-
-    if (allSucceeded) {
-      const changed = await markPublished(env.DB, item.url);
-      if (changed > 0) publishedCount += 1;
+    const result = await publishItem(env, item);
+    if (result.published > 0) {
+      publishedCount += result.published;
     }
   }
 

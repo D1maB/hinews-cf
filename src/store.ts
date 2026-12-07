@@ -119,6 +119,23 @@ export async function saveItems(
   );
 }
 
+export async function getItemById(
+  db: Database,
+  id: number,
+): Promise<StoredItem | null> {
+  const { results } = await db
+    .prepare(
+      `
+      SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published
+      FROM items
+      WHERE id = ?
+      `,
+    )
+    .bind(id)
+    .all<StoredItem>();
+  return results[0] ?? null;
+}
+
 export async function listItems(db: Database): Promise<StoredItem[]> {
   const { results } = await db.prepare(LIST_ITEMS).all<StoredItem>();
   return results;
