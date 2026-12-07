@@ -47,7 +47,7 @@ deploy:
 	$(DOCKER_COMPOSE) run --rm deploy
 
 ds:
-	$(DOCKER_COMPOSE) run --rm deploy npx wrangler deploy --env production --secrets-file .env.production
+	$(DOCKER_COMPOSE) run --rm deploy npx wrangler deploy --env production
 
 query:
 	$(DOCKER_COMPOSE) run --rm app npx wrangler d1 execute $(DB) --local --config wrangler.dev.toml --command "$(DB_QUERY)"
@@ -76,7 +76,7 @@ help:
 	@echo "  make cron       - run cron ingestion handler locally"
 	@echo "  make re         - recreate app container for env resync"
 	@echo "  make deploy     - deploy to Cloudflare"
-	@echo "  make ds         - deploy to production using .env.production secrets"
+	@echo "  make ds         - deploy to production via Docker"
 	@echo "  make query      - run a SQL query against local D1 (e.g. make query DB_QUERY=\"SELECT COUNT(*) FROM items\")"
 	@echo "  make migrate    - apply D1 migrations to the local database"
 	@echo "  make wipe       - wipe all stored items from the local database"
