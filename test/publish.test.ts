@@ -93,48 +93,58 @@ test('publishScheduled posts to Bluesky when configured', async (t) => {
       const url = String(input);
       calls.push({ url, init });
 
-      if (url.includes('app.bsky.actor.createSession')) {
+      if (url.includes('com.atproto.server.createSession')) {
         return jsonResponse({
           accessJwt: 'bsky-access-token',
           refreshJwt: 'bsky-refresh-token',
+          did: 'did:plc:test',
         });
       }
-      if (url.includes('app.bsky.feed.post')) {
+      if (url.includes('com.atproto.repo.createRecord')) {
         return jsonResponse({
-          ok: true,
-          result: {
-            message: { uri: 'at://did:plc:test/app.bsky.feed.post/1' },
-          },
+          uri: 'at://did:plc:test/app.bsky.feed.post/1',
+          cid: 'bafytest',
         });
       }
-      throw new Error(`Unexpected fetch: ${url}`);
+      return new Response('', { status: 404 });
     },
   );
 
   const result = await publishScheduled(env);
 
   assert.equal(result.published, 1);
-  assert.equal(calls.length, 2);
-
-  const sessionCall = calls[0];
-  assert.ok(sessionCall?.url.includes('app.bsky.actor.createSession'));
+  const sessionCall = calls.find((call) =>
+    call.url.includes('com.atproto.server.createSession'),
+  );
+  const postCall = calls.find((call) =>
+    call.url.includes('com.atproto.repo.createRecord'),
+  );
+  assert.ok(sessionCall);
+  assert.ok(postCall);
   assert.equal(sessionCall?.init?.method, 'POST');
   assert.deepEqual(JSON.parse(String(sessionCall?.init?.body)), {
     identifier: 'hinews.bsky.social',
     password: 'app-password',
   });
-
-  const postCall = calls[1];
-  assert.ok(postCall?.url.includes('app.bsky.feed.post'));
+  assert.equal(postCall?.init?.method, 'POST');
   assert.equal(postCall?.init?.method, 'POST');
   assert.equal(
     (postCall?.init?.headers as Record<string, string>).authorization,
     'Bearer bsky-access-token',
   );
+  const postBody = JSON.parse(String(postCall?.init?.body)) as {
+    repo: string;
+    collection: string;
+    record: { $type: string; text: string; createdAt: string };
+  };
+  assert.equal(postBody.repo, 'did:plc:test');
+  assert.equal(postBody.collection, 'app.bsky.feed.post');
+  assert.equal(postBody.record.$type, 'app.bsky.feed.post');
   assert.equal(
-    JSON.parse(String(postCall?.init?.body)).text,
-    'Test story\n\nA description worth reading.\n\nhttps://example.com/test',
+    postBody.record.text,
+    'Test story\n\nA description worth reading.\n\nsource: KitGuru\n\nhttps://example.com/test',
   );
+  assert.equal(typeof postBody.record.createdAt, 'string');
 
   const item = db.rows.get('https://example.com/test');
   assert.equal(item?.status, 'published');
@@ -188,10 +198,11 @@ test('publishScheduled does not mark published when Bluesky post fails', async (
 
   t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url.includes('app.bsky.actor.createSession')) {
+    if (url.includes('com.atproto.server.createSession')) {
       return jsonResponse({
         accessJwt: 'bsky-access-token',
         refreshJwt: 'bsky-refresh-token',
+        did: 'did:plc:test',
       });
     }
     return jsonResponse({ error: 'Bluesky unavailable' }, 503);
@@ -227,19 +238,23 @@ test('publishScheduled retries only the destination that failed', async (t) => {
       telegramCalls += 1;
       return jsonResponse({ ok: true });
     }
-    if (url.includes('app.bsky.actor.createSession')) {
+    if (url.includes('com.atproto.server.createSession')) {
       return jsonResponse({
         accessJwt: 'bsky-access-token',
         refreshJwt: 'bsky-refresh-token',
+        did: 'did:plc:test',
       });
     }
-    if (url.includes('app.bsky.feed.post')) {
+    if (url.includes('com.atproto.repo.createRecord')) {
       blueskyPostCalls += 1;
       return blueskyAvailable
-        ? jsonResponse({ ok: true })
+        ? jsonResponse({
+            uri: 'at://did:plc:test/app.bsky.feed.post/1',
+            cid: 'bafytest',
+          })
         : jsonResponse({ error: 'unavailable' }, 503);
     }
-    throw new Error(`Unexpected fetch: ${url}`);
+    return new Response('', { status: 404 });
   });
 
   const first = await publishScheduled(env);

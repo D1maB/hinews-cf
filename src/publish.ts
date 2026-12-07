@@ -7,10 +7,13 @@ const BSKY_API = 'https://bsky.social';
 const BSKY_POST_TEXT_LIMIT = 300;
 const BSKY_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const PUBLISH_TIMEOUT_MS = 10_000;
+const PREVIEW_TIMEOUT_MS = 10_000;
+const MAX_THUMB_BYTES = 1_000_000;
 
 interface BskySession {
   accessJwt: string;
   refreshJwt: string;
+  did: string;
   expiresAt: number;
 }
 
@@ -91,8 +94,131 @@ async function postToTelegram(env: Env, item: StoredItem): Promise<void> {
   console.log(`Published to Telegram: ${item.title} (${item.url})`);
 }
 
-function buildBlueskyText(item: StoredItem): string {
-  return truncateToSentence(buildPostText(item), BSKY_POST_TEXT_LIMIT);
+function buildBlueskyText(item: StoredItem, includeUrl = true): string {
+  const base = item.description
+    ? `${item.title}\n\n${item.description}`
+    : item.title;
+  const withSource = `${base}\n\nsource: ${item.feed_name}`;
+  const text = includeUrl ? `${withSource}\n\n${item.url}` : withSource;
+  return truncateToSentence(text, BSKY_POST_TEXT_LIMIT);
+}
+
+interface LinkPreview {
+  uri: string;
+  title: string;
+  description: string;
+  thumbUrl?: string;
+}
+
+function readMetaContent(html: string, key: string): string {
+  const patterns = [
+    new RegExp(
+      `<meta[^>]+property=["']${key}["'][^>]+content=["']([^"']+)["'][^>]*>`,
+      'i',
+    ),
+    new RegExp(
+      `<meta[^>]+content=["']([^"']+)["'][^>]+property=["']${key}["'][^>]*>`,
+      'i',
+    ),
+    new RegExp(
+      `<meta[^>]+name=["']${key}["'][^>]+content=["']([^"']+)["'][^>]*>`,
+      'i',
+    ),
+    new RegExp(
+      `<meta[^>]+content=["']([^"']+)["'][^>]+name=["']${key}["'][^>]*>`,
+      'i',
+    ),
+  ];
+  for (const pattern of patterns) {
+    const match = html.match(pattern);
+    if (match?.[1]) return match[1].trim();
+  }
+  return '';
+}
+
+function resolveUrl(value: string, base: string): string {
+  try {
+    return new URL(value, base).toString();
+  } catch {
+    return '';
+  }
+}
+
+async function fetchLinkPreview(url: string): Promise<LinkPreview | null> {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(PREVIEW_TIMEOUT_MS),
+      headers: { 'user-agent': 'hinews-bot/1.0' },
+    });
+    if (!response.ok) return null;
+    const html = await response.text();
+    const title =
+      readMetaContent(html, 'og:title') ||
+      readMetaContent(html, 'twitter:title') ||
+      '';
+    const description =
+      readMetaContent(html, 'og:description') ||
+      readMetaContent(html, 'twitter:description') ||
+      readMetaContent(html, 'description') ||
+      '';
+    const thumbRaw =
+      readMetaContent(html, 'og:image') ||
+      readMetaContent(html, 'twitter:image') ||
+      '';
+    const thumbUrl = thumbRaw ? resolveUrl(thumbRaw, url) : '';
+    return {
+      uri: url,
+      title: title || url,
+      description,
+      thumbUrl: thumbUrl || undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function uploadBlueskyBlob(
+  session: BskySession,
+  imageUrl: string,
+): Promise<unknown | null> {
+  try {
+    const imageResponse = await fetch(imageUrl, {
+      signal: AbortSignal.timeout(PREVIEW_TIMEOUT_MS),
+      headers: { 'user-agent': 'hinews-bot/1.0' },
+    });
+    if (!imageResponse.ok) return null;
+
+    const contentType =
+      imageResponse.headers.get('content-type')?.split(';')[0]?.trim() ||
+      'image/jpeg';
+    if (!contentType.startsWith('image/')) return null;
+
+    const bytes = new Uint8Array(await imageResponse.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > MAX_THUMB_BYTES) return null;
+
+    const uploadResponse = await fetch(
+      `${BSKY_API}/xrpc/com.atproto.repo.uploadBlob`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': contentType,
+          authorization: `Bearer ${session.accessJwt}`,
+        },
+        signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
+        body: bytes,
+      },
+    );
+    if (!uploadResponse.ok) return null;
+
+    const uploaded = (await uploadResponse.json()) as { blob?: unknown };
+    return uploaded.blob ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeBlueskyHandle(value: string | undefined): string {
+  return (value ?? '').trim().replace(/^@/, '');
 }
 
 async function getBlueskySession(env: Env): Promise<BskySession> {
@@ -101,13 +227,13 @@ async function getBlueskySession(env: Env): Promise<BskySession> {
   }
 
   const response = await fetch(
-    `${BSKY_API}/xrpc/app.bsky.actor.createSession`,
+    `${BSKY_API}/xrpc/com.atproto.server.createSession`,
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
       body: JSON.stringify({
-        identifier: env.BSKY_HANDLE,
+        identifier: normalizeBlueskyHandle(env.BSKY_HANDLE),
         password: env.BSKY_APP_PASSWORD,
       }),
     },
@@ -123,14 +249,16 @@ async function getBlueskySession(env: Env): Promise<BskySession> {
   const created = (await response.json()) as {
     accessJwt?: string;
     refreshJwt?: string;
+    did?: string;
   };
-  if (!created.accessJwt || !created.refreshJwt) {
-    throw new Error('Bluesky session response did not include tokens');
+  if (!created.accessJwt || !created.refreshJwt || !created.did) {
+    throw new Error('Bluesky session response did not include required fields');
   }
 
   bskSession = {
     accessJwt: created.accessJwt,
     refreshJwt: created.refreshJwt,
+    did: created.did,
     expiresAt: Date.now() + BSKY_SESSION_TTL_MS,
   };
   return bskSession;
@@ -138,15 +266,47 @@ async function getBlueskySession(env: Env): Promise<BskySession> {
 
 async function postToBluesky(env: Env, item: StoredItem): Promise<void> {
   const session = await getBlueskySession(env);
-  const response = await fetch(`${BSKY_API}/xrpc/app.bsky.feed.post`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${session.accessJwt}`,
+
+  const preview = await fetchLinkPreview(item.url);
+  let thumb: unknown | null = null;
+  if (preview?.thumbUrl) {
+    thumb = await uploadBlueskyBlob(session, preview.thumbUrl);
+  }
+
+  const record: Record<string, unknown> = {
+    $type: 'app.bsky.feed.post',
+    text: buildBlueskyText(item, !preview),
+    createdAt: new Date().toISOString(),
+  };
+
+  if (preview) {
+    record.embed = {
+      $type: 'app.bsky.embed.external',
+      external: {
+        uri: item.url,
+        title: preview.title || item.title,
+        description: preview.description || item.description || '',
+        ...(thumb ? { thumb } : {}),
+      },
+    };
+  }
+
+  const response = await fetch(
+    `${BSKY_API}/xrpc/com.atproto.repo.createRecord`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${session.accessJwt}`,
+      },
+      signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
+      body: JSON.stringify({
+        repo: session.did,
+        collection: 'app.bsky.feed.post',
+        record,
+      }),
     },
-    signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
-    body: JSON.stringify({ text: buildBlueskyText(item) }),
-  });
+  );
 
   if (!response.ok) {
     const body = await response.text();
