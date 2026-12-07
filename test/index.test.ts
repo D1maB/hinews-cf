@@ -228,3 +228,24 @@ test('scheduled cleanup removes published items every 7 days', async (t) => {
   assert.ok(!db.rows.has('https://example.com/published'));
   assert.ok(db.rows.has('https://example.com/scheduled'));
 });
+
+test('temporary ingest endpoint runs the same ingestion as the scheduled default cron', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const db = createFakeDb();
+  mockRssFetch(t);
+
+  const response = await worker.fetch(
+    new Request('https://example.com/tmp/ingest', { method: 'POST' }),
+    {
+      DB: db,
+      AI_PROVIDER: 'google',
+      GEMINI_API_KEY: 'test-key',
+      GEMINI_MODEL: 'gemini-2.5-flash',
+    },
+  );
+  const result = (await response.json()) as { inserted: number };
+
+  assert.equal(response.status, 200);
+  assert.equal(db.rows.size, 2);
+  assert.equal(result.inserted, 2);
+});

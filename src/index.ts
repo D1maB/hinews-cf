@@ -29,6 +29,9 @@ async function runScheduledIngestion(env: Env) {
   return ingestNews(env);
 }
 
+/** Temporary endpoint that triggers the same ingestion run as the default cron. */
+const TEMP_INGEST_PATH = '/tmp/ingest';
+
 function handleScheduled(
   controller: ScheduledController,
   env: Env,
@@ -53,7 +56,14 @@ function handleScheduled(
 }
 
 export default {
-  async fetch(_request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === TEMP_INGEST_PATH) {
+      const result = await runScheduledIngestion(env);
+      return new Response(JSON.stringify(result), {
+        headers: { 'content-type': 'application/json' },
+      });
+    }
     return handleRequest(env);
   },
   async scheduled(
