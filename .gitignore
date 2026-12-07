@@ -4,5 +4,6 @@ feeds/
 .wrangler/
 .dev.vars
 .env
+.env.production
 *.log
 .DS_Store
