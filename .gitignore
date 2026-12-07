@@ -5,5 +5,6 @@ feeds/
 .dev.vars
 .env
 .env.production
+secrets.production.json
 *.log
 .DS_Store
