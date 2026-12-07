@@ -47,7 +47,7 @@ deploy:
 	$(DOCKER_COMPOSE) run --rm deploy
 
 ds:
-	$(DOCKER_COMPOSE) run --rm deploy npx wrangler deploy --name=hinews-cf --secrets-file .env.production
+	$(DOCKER_COMPOSE) run --rm deploy npx wrangler secret bulk secrets.production.json --name=hinews-cf
 
 query:
 	$(DOCKER_COMPOSE) run --rm app npx wrangler d1 execute $(DB) --local --config wrangler.dev.toml --command "$(DB_QUERY)"
