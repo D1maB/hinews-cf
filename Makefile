@@ -78,7 +78,7 @@ help:
 	@echo "  make test       - run the test suite"
 	@echo "  make typecheck  - typecheck the project"
 	@echo "  make cron       - run cron ingestion handler locally"
-	@echo "  make ps         - publish a stored item to socials via /tmp/publish?id=<item>"
+	@echo "  make ps         - publish a stored item to socials (e.g. make ps PS_ITEM=2)"
 	@echo "  make re         - recreate app container for env resync"
 	@echo "  make deploy     - deploy to Cloudflare"
 	@echo "  make ds         - deploy to production using .env.production secrets"
