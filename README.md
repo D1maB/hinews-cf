@@ -83,14 +83,16 @@ The app runs entirely in Docker, so you do not need Node.js installed on the hos
    This fetches the configured RSS feeds once and stores newly found articles. The page only
    renders stored rows; it does not fetch feeds on request.
 
-   Due scheduled items are published only by the production every-minute cron handler.
-   Local runs have `ENVIRONMENT=development`, so invoking the publishing cron locally is a
-   no-op:
+   Due scheduled items are published by the every-minute cron handler in production. The
+   local worker runs with `ENVIRONMENT=development`, so the same handler invoked locally
+   exits with `Skipping social publishing outside production`.
 
    ```bash
    curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
-   # Skipping social publishing outside production
    ```
+
+   The local worker has `ENVIRONMENT=development`, so the publishing cron exits with
+   `Skipping social publishing outside production` instead of posting.
 
 4. Open <http://localhost:8787>. The page lists every stored headline from all
    configured sources, ordered by scheduled time.
@@ -117,6 +119,7 @@ make logs         # follow worker logs
 make build        # rebuild the app image
 make download-feeds # download RSS feeds into ./feeds for local dev
 make cron         # run the cron ingestion handler locally
+make ps           # publish a stored item to socials (e.g. make ps PS_ITEM=2)
 make re           # recreate the app container to resync environment variables
 make query        # run a SQL query against local D1 (e.g. make query DB_QUERY="SELECT COUNT(*) FROM items")
 make migrate      # apply D1 migrations to the local database
@@ -162,8 +165,9 @@ cleanup cron.
 Cron triggers run publishing every minute, ingestion every 12 hours, and cleanup every
 seven days (the `0 0 */7 * *` expression fires on days 1, 8, 15, 22, and 29). Publishing
 only runs when `ENVIRONMENT=production`, so local runs cannot post to real social accounts.
-Locally, `wrangler dev --test-scheduled` exposes the same handler at `/__scheduled`, but
-the publishing cron exits with `Skipping social publishing outside production`.
+Locally, `wrangler dev --test-scheduled` exposes the same handler at `/__scheduled`; passing
+the publishing cron expression exits with
+`Skipping social publishing outside production`.
 
 ## Publishing
 
