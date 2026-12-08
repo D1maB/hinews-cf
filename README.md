@@ -83,6 +83,19 @@ The app runs entirely in Docker, so you do not need Node.js installed on the hos
    This fetches the configured RSS feeds once and stores newly found articles. The page only
    renders stored rows; it does not fetch feeds on request.
 
+   Due scheduled items are published by the every-minute cron handler. Locally it can be fired
+   without waiting for the schedule:
+
+   ```bash
+   make cron-publish
+   ```
+
+   or by calling the scheduled handler directly:
+
+   ```bash
+   curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
+   ```
+
 4. Open <http://localhost:8787>. The page lists every stored headline from all
    configured sources, ordered by scheduled time.
 
@@ -108,6 +121,7 @@ make logs         # follow worker logs
 make build        # rebuild the app image
 make download-feeds # download RSS feeds into ./feeds for local dev
 make cron         # run the cron ingestion handler locally
+make cron-publish  # run the cron publishing handler locally
 make re           # recreate the app container to resync environment variables
 make query        # run a SQL query against local D1 (e.g. make query DB_QUERY="SELECT COUNT(*) FROM items")
 make migrate      # apply D1 migrations to the local database
@@ -152,7 +166,12 @@ cleanup cron.
 
 Cron triggers run publishing every minute, ingestion every 12 hours, and cleanup every
 seven days (the `0 0 */7 * *` expression fires on days 1, 8, 15, 22, and 29). Locally,
-`wrangler dev --test-scheduled` exposes the same handler at `/__scheduled`.
+`wrangler dev --test-scheduled` exposes the same handler at `/__scheduled`; trigger the
+publishing handler with `make cron-publish` or by passing the publishing cron expression:
+
+```bash
+curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
+```
 
 ## Publishing
 

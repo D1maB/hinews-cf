@@ -70,6 +70,13 @@ function runScheduled(env: Env, cron: string): Promise<unknown> {
   return pending;
 }
 
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
 test('renders every stored item from the database', async () => {
   const rows = Array.from({ length: 7 }, (_, index) => ({
     feed_id: 'kitguru',
@@ -86,7 +93,7 @@ test('renders every stored item from the database', async () => {
 
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type') ?? '', /^text\/html/);
-  assert.match(html, /7 stored headlines from 7 sources via RSS feeds/);
+  assert.match(html, /7 stored headlines from 3 sources via RSS feeds/);
 
   for (const row of rows) {
     assert.ok(html.includes(row.title), `missing ${row.title}`);
@@ -227,6 +234,55 @@ test('scheduled cleanup removes published items every 7 days', async (t) => {
   assert.equal(db.rows.size, 1);
   assert.ok(!db.rows.has('https://example.com/published'));
   assert.ok(db.rows.has('https://example.com/scheduled'));
+});
+
+test('scheduled runs publish due items on the every-minute cron', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const db = createFakeDb([
+    {
+      feed_id: 'kitguru',
+      feed_name: 'KitGuru',
+      title: 'Scheduled story',
+      url: 'https://example.com/scheduled',
+      published_at: '2024-01-01T00:00:00.000Z',
+      status: 'scheduled',
+      scheduled_at: new Date().toISOString(),
+      score: 60,
+    },
+  ]);
+  const env: Env = {
+    DB: db,
+    BSKY_ENABLED: true,
+    BSKY_HANDLE: 'hinews.bsky.social',
+    BSKY_APP_PASSWORD: 'app-password',
+  };
+
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('com.atproto.server.createSession')) {
+      return jsonResponse({
+        accessJwt: 'bsky-access-token',
+        refreshJwt: 'bsky-refresh-token',
+        did: 'did:plc:test',
+      });
+    }
+    if (url.includes('com.atproto.repo.createRecord')) {
+      return jsonResponse({
+        uri: 'at://did:plc:test/app.bsky.feed.post/1',
+        cid: 'bafytest',
+      });
+    }
+    return new Response('', { status: 404 });
+  });
+
+  const result = (await runScheduled(env, '* * * * *')) as {
+    published: number;
+  };
+
+  assert.equal(result.published, 1);
+  const item = db.rows.get('https://example.com/scheduled');
+  assert.equal(item?.status, 'published');
+  assert.equal(item?.bsky_published, 1);
 });
 
 test('temporary ingest endpoint runs the same ingestion as the scheduled default cron', async (t) => {

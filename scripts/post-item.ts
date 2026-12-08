@@ -100,6 +100,8 @@ async function main(): Promise<void> {
     process.exit(2);
   }
 
+  console.log(buildEnv());
+
   const item = await fetchItemById(itemId);
   if (!item) {
     console.error(`Item ${itemId} not found`);

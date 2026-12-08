@@ -371,20 +371,24 @@ export async function publishItem(
   return { published: 0 };
 }
 
-/** Publish due items to every enabled destination. */
+/**
+ * Publish the next due item to every enabled destination.
+ *
+ * The scheduled handler fires once per minute, so each run publishes at most
+ * one item to keep social posts paced.
+ */
 export async function publishScheduled(
   env: Env,
 ): Promise<{ published: number }> {
   const due = await getDueItems(env.DB);
-  let publishedCount = 0;
 
-  for (const item of due) {
-    const result = await publishItem(env, item);
-    if (result.published > 0) {
-      publishedCount += result.published;
-    }
+  if (due.length === 0) {
+    console.log('Published 0 item(s) to social');
+    return { published: 0 };
   }
 
-  console.log(`Published ${publishedCount} item(s) to social`);
-  return { published: publishedCount };
+  const result = await publishItem(env, due[0]);
+  console.log(`Published ${result.published} item(s) to social`);
+
+  return result;
 }

@@ -22,7 +22,7 @@ function scheduledItem(overrides: Record<string, unknown> = {}) {
     url: 'https://example.com/test',
     published_at: '2024-01-01T00:00:00.000Z',
     status: 'scheduled',
-    scheduled_at: '2020-01-01T00:00:00.000Z',
+    scheduled_at: new Date().toISOString(),
     score: 60,
     ...overrides,
   };
@@ -276,4 +276,58 @@ test('publishScheduled retries only the destination that failed', async (t) => {
   item = db.rows.get('https://example.com/test');
   assert.equal(item?.status, 'published');
   assert.equal(item?.bsky_published, 1);
+});
+
+test('publishScheduled publishes a single due item at a time', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+  const db = createFakeDb([
+    scheduledItem({
+      url: 'https://example.com/first',
+      title: 'First story',
+    }),
+    scheduledItem({
+      url: 'https://example.com/second',
+      title: 'Second story',
+    }),
+  ]);
+  const env: Env = {
+    DB: db,
+    BSKY_ENABLED: true,
+    BSKY_HANDLE: 'hinews.bsky.social',
+    BSKY_APP_PASSWORD: 'app-password',
+  };
+
+  let blueskyPostCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('com.atproto.server.createSession')) {
+      return jsonResponse({
+        accessJwt: 'bsky-access-token',
+        refreshJwt: 'bsky-refresh-token',
+        did: 'did:plc:test',
+      });
+    }
+    if (url.includes('com.atproto.repo.createRecord')) {
+      blueskyPostCalls += 1;
+      return jsonResponse({
+        uri: 'at://did:plc:test/app.bsky.feed.post/1',
+        cid: 'bafytest',
+      });
+    }
+    return new Response('', { status: 404 });
+  });
+
+  const first = await publishScheduled(env);
+
+  assert.equal(first.published, 1);
+  assert.equal(blueskyPostCalls, 1);
+  assert.equal(db.rows.get('https://example.com/first')?.status, 'published');
+  assert.equal(db.rows.get('https://example.com/second')?.status, 'scheduled');
+
+  const second = await publishScheduled(env);
+
+  assert.equal(second.published, 1);
+  assert.equal(blueskyPostCalls, 2);
+  assert.equal(db.rows.get('https://example.com/second')?.status, 'published');
 });

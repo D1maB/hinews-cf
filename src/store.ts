@@ -168,16 +168,35 @@ export async function getLastScheduledAt(db: Database): Promise<string | null> {
   return values.reduce((latest, value) => (value > latest ? value : latest));
 }
 
-/** Items whose scheduled publication time has arrived. */
-export async function getDueItems(db: Database): Promise<StoredItem[]> {
+function minuteKey(value: string): string | null {
+  const time = new Date(value);
+  return Number.isNaN(time.getTime()) ? null : time.toISOString().slice(0, 16);
+}
+
+/**
+ * The next item scheduled for the current minute, if any.
+ *
+ * Only items whose scheduled minute strictly equals the current minute are
+ * considered, so overdue items are not published late. At most one item is
+ * returned per run to keep social posts paced.
+ */
+export async function getDueItems(
+  db: Database,
+  now: Date = new Date(),
+): Promise<StoredItem[]> {
   const items = await listItems(db);
-  const now = new Date().toISOString();
-  return items.filter(
-    (item) =>
-      item.status === 'scheduled' &&
-      item.scheduled_at !== null &&
-      item.scheduled_at <= now,
-  );
+  const nowMinute = minuteKey(now.toISOString());
+  return items
+    .filter(
+      (item) =>
+        item.status === 'scheduled' &&
+        item.scheduled_at !== null &&
+        minuteKey(item.scheduled_at) === nowMinute,
+    )
+    .sort((a, b) =>
+      String(a.scheduled_at ?? '').localeCompare(String(b.scheduled_at ?? '')),
+    )
+    .slice(0, 1);
 }
 
 export async function markPublished(

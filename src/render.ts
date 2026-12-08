@@ -29,6 +29,7 @@ export function formatDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime())
     ? ''
     : date.toLocaleDateString('en-US', {
+        timeZone: 'UTC',
         year: 'numeric',
         month: 'short',
         day: 'numeric',
@@ -39,9 +40,12 @@ export function formatSyncDate(value: string | null | undefined): string {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const monthName = date.toLocaleDateString('en-US', { month: 'long' });
+  const monthName = date.toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'long',
+  });
   const pad = (num: number) => String(num).padStart(2, '0');
-  return `${date.getDate()} ${monthName} ${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${date.getUTCDate()} ${monthName} ${date.getUTCFullYear()} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
 export function renderItem(item: StoredItem): string {

@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   buildScheduledAt,
   deletePublished,
+  getDueItems,
   listNewItems,
   saveItems,
   scheduleScoredItems,
@@ -90,6 +91,49 @@ test('buildScheduledAt schedules items randomly within the 12 hour window', () =
   assert.ok(first >= base);
   assert.ok(second >= base);
   assert.ok(second - base < 12 * 60 * 60 * 1000);
+});
+
+test('getDueItems returns only the next item scheduled for the current minute', async () => {
+  const now = new Date('2026-12-08T12:34:45.000Z');
+  const db = createFakeDb([
+    {
+      title: 'Current minute, later',
+      url: 'https://example.com/current-later',
+      status: 'scheduled',
+      scheduled_at: '2026-12-08T12:34:30.000Z',
+    },
+    {
+      title: 'Current minute, earlier',
+      url: 'https://example.com/current-earlier',
+      status: 'scheduled',
+      scheduled_at: '2026-12-08T12:34:00.000Z',
+    },
+    {
+      title: 'Earlier minute',
+      url: 'https://example.com/earlier',
+      status: 'scheduled',
+      scheduled_at: '2026-12-08T12:33:59.000Z',
+    },
+    {
+      title: 'Later minute',
+      url: 'https://example.com/later',
+      status: 'scheduled',
+      scheduled_at: '2026-12-08T12:35:00.000Z',
+    },
+    {
+      title: 'Not scheduled',
+      url: 'https://example.com/new',
+      status: 'new',
+      scheduled_at: '2026-12-08T12:34:30.000Z',
+    },
+  ]);
+
+  const due = await getDueItems(db, now);
+
+  assert.deepEqual(
+    due.map((item) => item.url),
+    ['https://example.com/current-earlier'],
+  );
 });
 
 test('deletes only published items', async (t) => {
