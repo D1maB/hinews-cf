@@ -186,11 +186,16 @@ function minuteKey(value: string): string | null {
   return Number.isNaN(time.getTime()) ? null : time.toISOString().slice(0, 16);
 }
 
+function minuteValue(key: string): number {
+  return new Date(`${key}:00.000Z`).getTime();
+}
+
 /**
  * The next item scheduled for the current minute, if any.
  *
- * Only items whose scheduled UTC minute strictly equals the current minute are
- * considered due. At most one item is returned per run to keep social posts paced.
+ * Items are due when their scheduled UTC minute matches the current minute, or
+ * the previous minute to tolerate cron delay. At most one item is returned per
+ * run to keep social posts paced.
  */
 export async function getDueItems(
   db: Database,
@@ -199,15 +204,15 @@ export async function getDueItems(
   const items = await listItems(db);
   const nowMinute = minuteKey(now.toISOString());
   if (nowMinute === null) return [];
+  const nowMs = minuteValue(nowMinute);
 
   return items
     .filter((item) => {
-      const scheduledMinute = minuteKey(item.scheduled_at ?? '');
-      return (
-        item.status === 'scheduled' &&
-        scheduledMinute !== null &&
-        scheduledMinute === nowMinute
-      );
+      if (item.status !== 'scheduled' || item.scheduled_at === null) return false;
+      const scheduledMinute = minuteKey(item.scheduled_at);
+      if (scheduledMinute === null) return false;
+      const ageMs = nowMs - minuteValue(scheduledMinute);
+      return ageMs === 0 || ageMs === 60_000;
     })
     .sort((a, b) =>
       String(a.scheduled_at ?? '').localeCompare(String(b.scheduled_at ?? '')),

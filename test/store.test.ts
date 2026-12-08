@@ -93,7 +93,7 @@ test('buildScheduledAt schedules items randomly within the 12 hour window', () =
   assert.ok(second - base < 12 * 60 * 60 * 1000);
 });
 
-test('getDueItems returns only the next item scheduled for the current minute', async () => {
+test('getDueItems allows a 1-minute grace for cron delay', async () => {
   const now = new Date('2026-12-08T12:34:45.000Z');
   const db = createFakeDb([
     {
@@ -109,10 +109,16 @@ test('getDueItems returns only the next item scheduled for the current minute', 
       scheduled_at: '2026-12-08T12:34:00.000Z',
     },
     {
-      title: 'Earlier minute',
-      url: 'https://example.com/earlier',
+      title: 'One minute late',
+      url: 'https://example.com/one-minute-late',
       status: 'scheduled',
       scheduled_at: '2026-12-08T12:33:59.000Z',
+    },
+    {
+      title: 'Two minutes late',
+      url: 'https://example.com/two-minutes-late',
+      status: 'scheduled',
+      scheduled_at: '2026-12-08T12:32:59.000Z',
     },
     {
       title: 'Later minute',
@@ -132,7 +138,7 @@ test('getDueItems returns only the next item scheduled for the current minute', 
 
   assert.deepEqual(
     due.map((item) => item.url),
-    ['https://example.com/current-earlier'],
+    ['https://example.com/one-minute-late'],
   );
 });
 
