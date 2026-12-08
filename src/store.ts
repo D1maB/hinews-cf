@@ -146,15 +146,31 @@ export async function listNewItems(db: Database): Promise<StoredItem[]> {
   return results;
 }
 
-export async function getLastSync(db: Database): Promise<string | null> {
-  const row = await db.prepare(GET_META).bind('last_sync_at').first<{
-    value: string;
-  }>();
+export async function getMeta(
+  db: Database,
+  key: string,
+): Promise<string | null> {
+  const row = await db
+    .prepare(GET_META)
+    .bind(key)
+    .first<{ value: string }>();
   return row?.value ?? null;
 }
 
+export async function setMeta(
+  db: Database,
+  key: string,
+  value: string,
+): Promise<void> {
+  await db.prepare(SET_META).bind(key, value).run();
+}
+
+export async function getLastSync(db: Database): Promise<string | null> {
+  return getMeta(db, 'last_sync_at');
+}
+
 export async function setLastSync(db: Database, value: string): Promise<void> {
-  await db.prepare(SET_META).bind('last_sync_at', value).run();
+  await setMeta(db, 'last_sync_at', value);
 }
 
 export async function getLastScheduledAt(db: Database): Promise<string | null> {

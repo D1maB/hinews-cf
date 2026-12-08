@@ -135,20 +135,44 @@ test('publishScheduled posts to Bluesky when configured', async (t) => {
   const postBody = JSON.parse(String(postCall?.init?.body)) as {
     repo: string;
     collection: string;
-    record: { $type: string; text: string; createdAt: string };
+    record: {
+      $type: string;
+      text: string;
+      facets: Array<{
+        index: { byteStart: number; byteEnd: number };
+        features: Array<{ $type: string; uri: string }>;
+      }>;
+      createdAt: string;
+    };
   };
   assert.equal(postBody.repo, 'did:plc:test');
   assert.equal(postBody.collection, 'app.bsky.feed.post');
   assert.equal(postBody.record.$type, 'app.bsky.feed.post');
   assert.equal(
     postBody.record.text,
-    'Test story\n\nA description worth reading.\n\nsource: KitGuru\n\nhttps://example.com/test',
+    'Test story\n\nhttps://example.com/test',
   );
+  assert.deepEqual(postBody.record.facets, [
+    {
+      index: { byteStart: 12, byteEnd: 36 },
+      features: [
+        {
+          $type: 'app.bsky.richtext.facet#link',
+          uri: 'https://example.com/test',
+        },
+      ],
+    },
+  ]);
   assert.equal(typeof postBody.record.createdAt, 'string');
 
   const item = db.rows.get('https://example.com/test');
   assert.equal(item?.status, 'published');
   assert.equal(item?.bsky_published, 1);
+  const storedSession = JSON.parse(
+    db.meta.get('bluesky_session') ?? '{}',
+  ) as { did?: string; expiresAt?: number };
+  assert.equal(storedSession.did, 'did:plc:test');
+  assert.equal(typeof storedSession.expiresAt, 'number');
 });
 
 test('publishScheduled skips Telegram when not enabled', async (t) => {

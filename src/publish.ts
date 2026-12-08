@@ -1,4 +1,10 @@
-import { getDueItems, markPublished, markTargetPublished } from './store.js';
+import {
+  getDueItems,
+  getMeta,
+  markPublished,
+  markTargetPublished,
+  setMeta,
+} from './store.js';
 import { truncateToSentence } from './feeds.js';
 import type { Env, PublishTarget, StoredItem } from './types.js';
 
@@ -6,6 +12,8 @@ const TELEGRAM_API = 'https://api.telegram.org';
 const BSKY_API = 'https://bsky.social';
 const BSKY_POST_TEXT_LIMIT = 300;
 const BSKY_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const BSKY_SESSION_META_KEY = 'bluesky_session';
+const BSKY_SESSION_RETRY_DELAYS_MS = [1000, 2000, 4000];
 const PUBLISH_TIMEOUT_MS = 10_000;
 const PREVIEW_TIMEOUT_MS = 10_000;
 const MAX_THUMB_BYTES = 1_000_000;
@@ -94,13 +102,32 @@ async function postToTelegram(env: Env, item: StoredItem): Promise<void> {
   console.log(`Published to Telegram: ${item.title} (${item.url})`);
 }
 
-function buildBlueskyText(item: StoredItem, includeUrl = true): string {
-  const base = item.description
-    ? `${item.title}\n\n${item.description}`
-    : item.title;
-  const withSource = `${base}\n\nsource: ${item.feed_name}`;
-  const text = includeUrl ? `${withSource}\n\n${item.url}` : withSource;
-  return truncateToSentence(text, BSKY_POST_TEXT_LIMIT);
+function buildBlueskyText(item: StoredItem): string {
+  const maxTitleLength = Math.max(BSKY_POST_TEXT_LIMIT - item.url.length - 2, 0);
+  const title = truncateToSentence(item.title, maxTitleLength);
+  return title
+    ? `${title}\n\n${item.url}`
+    : truncateToSentence(item.url, BSKY_POST_TEXT_LIMIT);
+}
+
+interface BlueskyFacet {
+  index: { byteStart: number; byteEnd: number };
+  features: Array<{ $type: 'app.bsky.richtext.facet#link'; uri: string }>;
+}
+
+/** Build a Bluesky rich-text facet so the source URL is clickable. */
+function buildLinkFacets(text: string, url: string): BlueskyFacet[] {
+  const urlStart = text.lastIndexOf(url);
+  if (urlStart === -1) return [];
+
+  const encoder = new TextEncoder();
+  const byteStart = encoder.encode(text.slice(0, urlStart)).length;
+  return [
+    {
+      index: { byteStart, byteEnd: byteStart + encoder.encode(url).length },
+      features: [{ $type: 'app.bsky.richtext.facet#link', uri: url }],
+    },
+  ];
 }
 
 interface LinkPreview {
@@ -221,46 +248,114 @@ function normalizeBlueskyHandle(value: string | undefined): string {
   return (value ?? '').trim().replace(/^@/, '');
 }
 
+function parseStoredSession(value: string | null): BskySession | null {
+  if (!value) return null;
+
+  try {
+    const session = JSON.parse(value) as Partial<BskySession>;
+    if (
+      typeof session.accessJwt !== 'string' ||
+      typeof session.refreshJwt !== 'string' ||
+      typeof session.did !== 'string' ||
+      typeof session.expiresAt !== 'number'
+    ) {
+      return null;
+    }
+    return {
+      accessJwt: session.accessJwt,
+      refreshJwt: session.refreshJwt,
+      did: session.did,
+      expiresAt: session.expiresAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function sessionRetryDelayMs(response: Response, attempt: number): number {
+  const retryAfter = response.headers.get('retry-after');
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(seconds * 1000, 5000);
+    }
+  }
+  return BSKY_SESSION_RETRY_DELAYS_MS[attempt] ?? 4000;
+}
+
+async function createBlueskySession(env: Env): Promise<BskySession> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(
+      `${BSKY_API}/xrpc/com.atproto.server.createSession`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
+        body: JSON.stringify({
+          identifier: normalizeBlueskyHandle(env.BSKY_HANDLE),
+          password: env.BSKY_APP_PASSWORD,
+        }),
+      },
+    );
+
+    if (response.ok) {
+      const created = (await response.json()) as {
+        accessJwt?: string;
+        refreshJwt?: string;
+        did?: string;
+      };
+      if (!created.accessJwt || !created.refreshJwt || !created.did) {
+        throw new Error(
+          'Bluesky session response did not include required fields',
+        );
+      }
+
+      return {
+        accessJwt: created.accessJwt,
+        refreshJwt: created.refreshJwt,
+        did: created.did,
+        expiresAt: Date.now() + BSKY_SESSION_TTL_MS,
+      };
+    }
+
+    const body = await response.text();
+    if (
+      response.status === 429 &&
+      attempt < BSKY_SESSION_RETRY_DELAYS_MS.length
+    ) {
+      const delay = sessionRetryDelayMs(response, attempt);
+      console.warn(
+        `Bluesky session creation rate limited; retrying in ${delay}ms`,
+      );
+      await sleep(delay);
+      continue;
+    }
+
+    throw new Error(
+      `Bluesky session creation failed (${response.status}): ${body}`,
+    );
+  }
+}
+
 async function getBlueskySession(env: Env): Promise<BskySession> {
   if (bskSession && bskSession.expiresAt > Date.now()) {
     return bskSession;
   }
 
-  const response = await fetch(
-    `${BSKY_API}/xrpc/com.atproto.server.createSession`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
-      body: JSON.stringify({
-        identifier: normalizeBlueskyHandle(env.BSKY_HANDLE),
-        password: env.BSKY_APP_PASSWORD,
-      }),
-    },
+  const stored = parseStoredSession(
+    await getMeta(env.DB, BSKY_SESSION_META_KEY),
   );
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(
-      `Bluesky session creation failed (${response.status}): ${body}`,
-    );
+  if (stored && stored.expiresAt > Date.now()) {
+    bskSession = stored;
+    return stored;
   }
 
-  const created = (await response.json()) as {
-    accessJwt?: string;
-    refreshJwt?: string;
-    did?: string;
-  };
-  if (!created.accessJwt || !created.refreshJwt || !created.did) {
-    throw new Error('Bluesky session response did not include required fields');
-  }
-
-  bskSession = {
-    accessJwt: created.accessJwt,
-    refreshJwt: created.refreshJwt,
-    did: created.did,
-    expiresAt: Date.now() + BSKY_SESSION_TTL_MS,
-  };
+  bskSession = await createBlueskySession(env);
+  await setMeta(env.DB, BSKY_SESSION_META_KEY, JSON.stringify(bskSession));
   return bskSession;
 }
 
@@ -273,9 +368,12 @@ async function postToBluesky(env: Env, item: StoredItem): Promise<void> {
     thumb = await uploadBlueskyBlob(session, preview.thumbUrl);
   }
 
+  const text = buildBlueskyText(item);
+  const facets = buildLinkFacets(text, item.url);
   const record: Record<string, unknown> = {
     $type: 'app.bsky.feed.post',
-    text: buildBlueskyText(item, !preview),
+    text,
+    ...(facets.length > 0 ? { facets } : {}),
     createdAt: new Date().toISOString(),
   };
 
