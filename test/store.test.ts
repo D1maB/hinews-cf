@@ -93,7 +93,7 @@ test('buildScheduledAt schedules items randomly within the 12 hour window', () =
   assert.ok(second - base < 12 * 60 * 60 * 1000);
 });
 
-test('getDueItems returns the next item whose scheduled minute has arrived', async () => {
+test('getDueItems returns only the next item scheduled for the current minute', async () => {
   const now = new Date('2026-12-08T12:34:45.000Z');
   const db = createFakeDb([
     {
@@ -130,12 +130,9 @@ test('getDueItems returns the next item whose scheduled minute has arrived', asy
 
   const due = await getDueItems(db, now);
 
-  // Items scheduled at or before the current minute are due; items scheduled
-  // in a later minute are not. The earliest due item wins, so an overdue item
-  // that missed its publish window is picked up first.
   assert.deepEqual(
     due.map((item) => item.url),
-    ['https://example.com/earlier'],
+    ['https://example.com/current-earlier'],
   );
 });
 

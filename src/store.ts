@@ -187,13 +187,10 @@ function minuteKey(value: string): string | null {
 }
 
 /**
- * The next item whose scheduled publication time has arrived, if any.
+ * The next item scheduled for the current minute, if any.
  *
- * An item is due once its scheduled minute is not later than the current
- * minute, so items that missed their scheduled minute (for example because a
- * publish attempt failed) are retried on a later run instead of being stranded.
- * Items scheduled in a future minute are not due yet. At most one item is
- * returned per run to keep social posts paced.
+ * Only items whose scheduled UTC minute strictly equals the current minute are
+ * considered due. At most one item is returned per run to keep social posts paced.
  */
 export async function getDueItems(
   db: Database,
@@ -209,7 +206,7 @@ export async function getDueItems(
       return (
         item.status === 'scheduled' &&
         scheduledMinute !== null &&
-        scheduledMinute <= nowMinute
+        scheduledMinute === nowMinute
       );
     })
     .sort((a, b) =>
