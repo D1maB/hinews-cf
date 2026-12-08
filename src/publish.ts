@@ -315,6 +315,26 @@ function buildSession(payload: Record<string, unknown>): BskySession {
   };
 }
 
+const RATE_LIMIT_HEADERS = [
+  'retry-after',
+  'ratelimit-limit',
+  'ratelimit-remaining',
+  'ratelimit-reset',
+  'ratelimit-policy',
+  'x-ratelimit-limit',
+  'x-ratelimit-remaining',
+  'x-ratelimit-reset',
+];
+
+/** Render any rate-limit response headers for logs and error messages. */
+function describeRateLimitHeaders(response: Response): string {
+  const parts = RATE_LIMIT_HEADERS.flatMap((name) => {
+    const value = response.headers.get(name);
+    return value === null ? [] : [`${name}=${value}`];
+  });
+  return parts.length > 0 ? ` (${parts.join(', ')})` : '';
+}
+
 function sessionRetryDelayMs(response: Response, attempt: number): number {
   const retryAfter = response.headers.get('retry-after');
   if (retryAfter) {
@@ -352,14 +372,14 @@ async function createBlueskySession(env: Env): Promise<BskySession> {
     ) {
       const delay = sessionRetryDelayMs(response, attempt);
       console.warn(
-        `Bluesky session creation rate limited; retrying in ${delay}ms`,
+        `Bluesky session creation rate limited; retrying in ${delay}ms${describeRateLimitHeaders(response)}`,
       );
       await sleep(delay);
       continue;
     }
 
     throw new Error(
-      `Bluesky session creation failed (${response.status}): ${body}`,
+      `Bluesky session creation failed (${response.status}): ${body}${describeRateLimitHeaders(response)}`,
     );
   }
 }
@@ -386,14 +406,14 @@ async function refreshBlueskySession(refreshJwt: string): Promise<BskySession> {
     ) {
       const delay = sessionRetryDelayMs(response, attempt);
       console.warn(
-        `Bluesky session refresh rate limited; retrying in ${delay}ms`,
+        `Bluesky session refresh rate limited; retrying in ${delay}ms${describeRateLimitHeaders(response)}`,
       );
       await sleep(delay);
       continue;
     }
 
     throw new Error(
-      `Bluesky session refresh failed (${response.status}): ${body}`,
+      `Bluesky session refresh failed (${response.status}): ${body}${describeRateLimitHeaders(response)}`,
     );
   }
 }
@@ -479,7 +499,9 @@ async function postToBluesky(env: Env, item: StoredItem): Promise<void> {
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Bluesky post failed (${response.status}): ${body}`);
+    throw new Error(
+      `Bluesky post failed (${response.status}): ${body}${describeRateLimitHeaders(response)}`,
+    );
   }
 
   console.log(`Published to Bluesky: ${item.title} (${item.url})`);
