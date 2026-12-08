@@ -36,9 +36,18 @@ function isPublisherEnabled(
 }
 
 function isPublishedTo(item: StoredItem, target: PublishTarget): boolean {
-  return target === 'telegram'
-    ? Number(item.telegram_published) === 1
-    : Number(item.bsky_published) === 1;
+  if (target === 'telegram') {
+    return (
+      Number(item.telegram_published) === 1 &&
+      typeof item.telegram_post_id === 'string' &&
+      item.telegram_post_id.length > 0
+    );
+  }
+  return (
+    Number(item.bsky_published) === 1 &&
+    typeof item.bsky_post_uri === 'string' &&
+    item.bsky_post_uri.length > 0
+  );
 }
 
 /** Destinations that are enabled and fully configured. */

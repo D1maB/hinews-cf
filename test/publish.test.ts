@@ -413,3 +413,60 @@ test('does not mark Bluesky published without a post uri', async (t) => {
   assert.equal(item?.bsky_published, 0);
   assert.equal(item?.bsky_post_uri, null);
 });
+
+test('retries Bluesky when marked published but post uri is missing', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+  const db = createFakeDb([
+    scheduledItem({
+      telegram_published: 1,
+      telegram_post_id: '42',
+      bsky_published: 1,
+      bsky_post_uri: null,
+    }),
+  ]);
+  const env: Env = {
+    DB: db,
+    TELEGRAM_ENABLED: true,
+    TELEGRAM_BOT_TOKEN: 'test-token',
+    TELEGRAM_CHAT_ID: '123456',
+    BSKY_ENABLED: true,
+    BSKY_HANDLE: 'hinews.bsky.social',
+    BSKY_APP_PASSWORD: 'app-password',
+  };
+
+  let telegramCalls = 0;
+  let blueskyPostCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('api.telegram.org')) {
+      telegramCalls += 1;
+      return jsonResponse({ ok: true, result: { message_id: 42 } });
+    }
+    if (url.includes('com.atproto.server.createSession')) {
+      return jsonResponse({
+        accessJwt: 'bsky-access-token',
+        refreshJwt: 'bsky-refresh-token',
+        did: 'did:plc:test',
+      });
+    }
+    if (url.includes('com.atproto.repo.createRecord')) {
+      blueskyPostCalls += 1;
+      return jsonResponse({
+        uri: 'at://did:plc:test/app.bsky.feed.post/1',
+        cid: 'bafytest',
+      });
+    }
+    return new Response('', { status: 404 });
+  });
+
+  const result = await publishScheduled(env);
+
+  assert.equal(result.published, 1);
+  assert.equal(telegramCalls, 0, 'Telegram must not be reposted');
+  assert.equal(blueskyPostCalls, 1, 'Bluesky must be retried');
+  const item = db.rows.get('https://example.com/test');
+  assert.equal(item?.status, 'published');
+  assert.equal(item?.bsky_published, 1);
+  assert.equal(item?.bsky_post_uri, 'at://did:plc:test/app.bsky.feed.post/1');
+});
