@@ -106,15 +106,17 @@ async function postToTelegram(env: Env, item: StoredItem): Promise<string> {
   const messageId = payload.result?.message_id;
   if (
     payload.ok !== true ||
-    (typeof messageId !== 'number' && typeof messageId !== 'string')
+    (typeof messageId !== 'number' && typeof messageId !== 'string') ||
+    String(messageId).trim() === ''
   ) {
     throw new Error('Telegram response did not confirm the published message');
   }
 
+  const postId = String(messageId);
   console.log(
-    `Published to Telegram: ${item.title} (${item.url}) message_id=${messageId}`,
+    `Published to Telegram: ${item.title} (${item.url}) message_id=${postId}`,
   );
-  return String(messageId);
+  return postId;
 }
 
 function buildBlueskyText(item: StoredItem): string {
@@ -554,11 +556,17 @@ export async function publishItem(
   for (const target of targets) {
     if (isPublishedTo(item, target)) continue;
 
+    let postId: string | null = null;
     try {
-      const postId =
+      postId =
         target === 'telegram'
           ? await postToTelegram(env, item)
           : await postToBluesky(env, item);
+
+      if (!postId) {
+        throw new Error(`Missing ${target} post id after publication`);
+      }
+
       await markTargetPublished(env.DB, item.url, target, postId);
       if (target === 'telegram') {
         item.telegram_published = 1;
@@ -569,10 +577,12 @@ export async function publishItem(
       }
     } catch (error) {
       allSucceeded = false;
+      const reason = error instanceof Error ? error.message : String(error);
       console.error(
-        `Failed to publish ${item.url} to ${target}:`,
-        error instanceof Error ? error.message : error,
+        `Publish attempt failed: target=${target} title="${item.title}" url=${item.url} postId=${postId ?? 'none'} reason=${reason}`,
+        reason,
       );
+      console.error(error);
     }
   }
 
