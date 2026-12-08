@@ -26,12 +26,20 @@ test('uses a seeded refresh token instead of creating a new session', async (t) 
       score: 60,
     },
   ]);
+  db.meta.set(
+    'bluesky_session',
+    JSON.stringify({
+      accessJwt: 'expired-access-token',
+      refreshJwt: 'seed-refresh-token',
+      did: 'did:plc:test',
+      expiresAt: 0,
+    }),
+  );
   const env: Env = {
     DB: db,
     BSKY_ENABLED: true,
     BSKY_HANDLE: 'hinews.bsky.social',
     BSKY_APP_PASSWORD: 'app-password',
-    BSKY_REFRESH_JWT: 'seed-refresh-token',
   };
 
   let refreshCalls = 0;

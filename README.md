@@ -24,30 +24,29 @@ Copy the example environment file and fill in your credentials:
 cp .env.example .env
 ```
 
-| Variable                         | Purpose                                                          |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`           | API token with the Edit Cloudflare Workers template              |
-| `CLOUDFLARE_ACCOUNT_ID`          | Optional, when the token can access multiple accounts            |
-| `BSKY_ENABLED`                   | Set to `true` to publish headlines to Bluesky                    |
-| `BSKY_HANDLE`                    | Bluesky handle (e.g. user.bsky.social) used to publish           |
-| `BSKY_APP_PASSWORD`              | Bluesky app password used to publish                             |
-| `BSKY_REFRESH_JWT`               | Optional Bluesky refresh token for hosts blocked by login limits |
-| `TELEGRAM_ENABLED`               | Set to `true` to publish headlines to Telegram                   |
-| `TELEGRAM_BOT_TOKEN`             | Telegram bot token used to publish                               |
-| `TELEGRAM_CHAT_ID`               | Telegram chat/channel id used to publish                         |
-| `LOCAL_FEEDS_URL`                | Base URL for downloaded local feeds in development               |
-| `FEED_ITEM_LIMIT`                | Max items to keep from each feed (default `10`)                  |
-| `AI_PROVIDER`                    | AI scoring provider: `google` (default) or `openrouter`          |
-| `GEMINI_API_KEY`                 | Gemini API key used when `AI_PROVIDER=google`                    |
-| `GEMINI_MODEL`                   | Gemini model used for scoring                                    |
-| `OPENROUTER_API_KEY`             | OpenRouter API key used when `AI_PROVIDER=openrouter`            |
-| `OPENROUTER_MODEL`               | OpenRouter model used for scoring                                |
-| `AI_SCORE_BATCH_SIZE`            | Items per AI scoring request (default `20`)                      |
-| `AI_SCORE_TIMEOUT_MS`            | Timeout per AI scoring request in ms (default `30000`)           |
-| `MIN_SCORE_THRESHOLD`            | Minimum AI score to save/schedule an item (default `70`)         |
-| `DUPLICATE_PREVENTION_ENABLED`   | Enable embedding-based duplicate prevention (`true`/`false`)     |
-| `EMBEDDING_MODEL`                | Embedding model used for duplicate prevention                    |
-| `DUPLICATE_SIMILARITY_THRESHOLD` | Cosine similarity threshold for duplicates (default `0.92`)      |
+| Variable                         | Purpose                                                      |
+| -------------------------------- | ------------------------------------------------------------ |
+| `CLOUDFLARE_API_TOKEN`           | API token with the Edit Cloudflare Workers template          |
+| `CLOUDFLARE_ACCOUNT_ID`          | Optional, when the token can access multiple accounts        |
+| `BSKY_ENABLED`                   | Set to `true` to publish headlines to Bluesky                |
+| `BSKY_HANDLE`                    | Bluesky handle (e.g. user.bsky.social) used to publish       |
+| `BSKY_APP_PASSWORD`              | Bluesky app password used to publish                         |
+| `TELEGRAM_ENABLED`               | Set to `true` to publish headlines to Telegram               |
+| `TELEGRAM_BOT_TOKEN`             | Telegram bot token used to publish                           |
+| `TELEGRAM_CHAT_ID`               | Telegram chat/channel id used to publish                     |
+| `LOCAL_FEEDS_URL`                | Base URL for downloaded local feeds in development           |
+| `FEED_ITEM_LIMIT`                | Max items to keep from each feed (default `10`)              |
+| `AI_PROVIDER`                    | AI scoring provider: `google` (default) or `openrouter`      |
+| `GEMINI_API_KEY`                 | Gemini API key used when `AI_PROVIDER=google`                |
+| `GEMINI_MODEL`                   | Gemini model used for scoring                                |
+| `OPENROUTER_API_KEY`             | OpenRouter API key used when `AI_PROVIDER=openrouter`        |
+| `OPENROUTER_MODEL`               | OpenRouter model used for scoring                            |
+| `AI_SCORE_BATCH_SIZE`            | Items per AI scoring request (default `20`)                  |
+| `AI_SCORE_TIMEOUT_MS`            | Timeout per AI scoring request in ms (default `30000`)       |
+| `MIN_SCORE_THRESHOLD`            | Minimum AI score to save/schedule an item (default `70`)     |
+| `DUPLICATE_PREVENTION_ENABLED`   | Enable embedding-based duplicate prevention (`true`/`false`) |
+| `EMBEDDING_MODEL`                | Embedding model used for duplicate prevention                |
+| `DUPLICATE_SIMILARITY_THRESHOLD` | Cosine similarity threshold for duplicates (default `0.92`)  |
 
 `.env` is ignored by Git and Docker. `docker-compose` loads it automatically when run
 from the repository root. Commit only `.env.example`.
@@ -84,17 +83,13 @@ The app runs entirely in Docker, so you do not need Node.js installed on the hos
    This fetches the configured RSS feeds once and stores newly found articles. The page only
    renders stored rows; it does not fetch feeds on request.
 
-   Due scheduled items are published by the every-minute cron handler. Locally it can be fired
-   without waiting for the schedule:
-
-   ```bash
-   make cron-publish
-   ```
-
-   or by calling the scheduled handler directly:
+   Due scheduled items are published only by the production every-minute cron handler.
+   Local runs have `ENVIRONMENT=development`, so invoking the publishing cron locally is a
+   no-op:
 
    ```bash
    curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
+   # Skipping social publishing outside production
    ```
 
 4. Open <http://localhost:8787>. The page lists every stored headline from all
@@ -122,7 +117,6 @@ make logs         # follow worker logs
 make build        # rebuild the app image
 make download-feeds # download RSS feeds into ./feeds for local dev
 make cron         # run the cron ingestion handler locally
-make cron-publish  # run the cron publishing handler locally
 make re           # recreate the app container to resync environment variables
 make query        # run a SQL query against local D1 (e.g. make query DB_QUERY="SELECT COUNT(*) FROM items")
 make migrate      # apply D1 migrations to the local database
@@ -166,13 +160,10 @@ spread randomly across the next 12-hour window. Published rows are deleted by th
 cleanup cron.
 
 Cron triggers run publishing every minute, ingestion every 12 hours, and cleanup every
-seven days (the `0 0 */7 * *` expression fires on days 1, 8, 15, 22, and 29). Locally,
-`wrangler dev --test-scheduled` exposes the same handler at `/__scheduled`; trigger the
-publishing handler with `make cron-publish` or by passing the publishing cron expression:
-
-```bash
-curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
-```
+seven days (the `0 0 */7 * *` expression fires on days 1, 8, 15, 22, and 29). Publishing
+only runs when `ENVIRONMENT=production`, so local runs cannot post to real social accounts.
+Locally, `wrangler dev --test-scheduled` exposes the same handler at `/__scheduled`, but
+the publishing cron exits with `Skipping social publishing outside production`.
 
 ## Publishing
 
@@ -184,8 +175,7 @@ missing credentials are skipped with an error in the logs.
 
 Bluesky sessions are cached in D1 and refreshed with the stored refresh token. Cloudflare
 Workers share egress IPs, so Bluesky can reject `createSession` with a 429 even when the
-account is under its own limit. If that happens, create one session from a non-Cloudflare
-network and set the returned `refreshJwt` as the `BSKY_REFRESH_JWT` secret.
+account is under its own limit.
 
 ## Tests
 

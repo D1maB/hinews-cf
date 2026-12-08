@@ -431,7 +431,7 @@ async function getBlueskySession(env: Env): Promise<BskySession> {
     return stored;
   }
 
-  const refreshJwt = stored?.refreshJwt ?? env.BSKY_REFRESH_JWT?.trim();
+  const refreshJwt = stored?.refreshJwt;
   if (refreshJwt) {
     try {
       bskSession = await refreshBlueskySession(refreshJwt);

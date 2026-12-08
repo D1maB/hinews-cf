@@ -1,4 +1,4 @@
-.PHONY: up down logs build test typecheck deploy query migrate help qa wipe cron cron-publish re download-feeds df ds ps
+.PHONY: up down logs build test typecheck deploy query migrate help qa wipe cron re download-feeds df ds
 
 # The standalone v1 CLI is the supported local runtime. CI overrides this with
 # `DOCKER_COMPOSE="docker compose"` because GitHub runners ship only Compose v2.
@@ -6,7 +6,6 @@ DOCKER_COMPOSE ?= docker-compose
 
 DB ?= DB
 DB_QUERY ?= SELECT COUNT(*) FROM items
-PS_ITEM ?= 2
 
 up:
 	$(DOCKER_COMPOSE) up -d --build app
@@ -40,12 +39,6 @@ qa:
 
 cron:
 	curl "http://localhost:8787/__scheduled?cron=0+*/12+*+*+*"
-
-cron-publish:
-	curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"
-
-ps:
-	$(DOCKER_COMPOSE) run --rm tools npx tsx scripts/post-item.ts $(PS_ITEM)
 
 re:
 	$(DOCKER_COMPOSE) down && $(DOCKER_COMPOSE) up -d --build app
@@ -81,8 +74,6 @@ help:
 	@echo "  make test       - run the test suite"
 	@echo "  make typecheck  - typecheck the project"
 	@echo "  make cron       - run cron ingestion handler locally"
-	@echo "  make cron-publish - run cron publishing handler locally"
-	@echo "  make ps         - publish a stored item to socials (e.g. make ps PS_ITEM=2)"
 	@echo "  make re         - recreate app container for env resync"
 	@echo "  make deploy     - deploy to Cloudflare"
 	@echo "  make ds         - deploy to production using .env.production secrets"

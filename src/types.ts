@@ -65,6 +65,7 @@ export interface Database {
 }
 
 export interface Env {
+  ENVIRONMENT?: string;
   DB: Database;
   FEEDS?: string;
   LOCAL_FEEDS_URL?: string;
@@ -86,5 +87,4 @@ export interface Env {
   BSKY_ENABLED?: string | boolean;
   BSKY_HANDLE?: string;
   BSKY_APP_PASSWORD?: string;
-  BSKY_REFRESH_JWT?: string;
 }

@@ -2,6 +2,9 @@ name = "hinews-cf"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
+[vars]
+ENVIRONMENT = "development"
+
 # Local worker configuration comes from the repository-root .env file.
 [[d1_databases]]
 binding = "DB"

@@ -39,6 +39,10 @@ function handleScheduled(
 ) {
   switch (controller.cron) {
     case '* * * * *':
+      if (env.ENVIRONMENT && env.ENVIRONMENT !== 'production') {
+        console.log('Skipping social publishing outside production');
+        break;
+      }
       ctx.waitUntil(publishScheduled(env));
       break;
     case '0 0 */7 * *':
