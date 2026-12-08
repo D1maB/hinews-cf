@@ -103,7 +103,10 @@ async function postToTelegram(env: Env, item: StoredItem): Promise<void> {
 }
 
 function buildBlueskyText(item: StoredItem): string {
-  const maxTitleLength = Math.max(BSKY_POST_TEXT_LIMIT - item.url.length - 2, 0);
+  const maxTitleLength = Math.max(
+    BSKY_POST_TEXT_LIMIT - item.url.length - 2,
+    0,
+  );
   const title = truncateToSentence(item.title, maxTitleLength);
   return title
     ? `${title}\n\n${item.url}`
@@ -276,6 +279,42 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function jwtExpiryMs(jwt: string): number | null {
+  try {
+    const payload = jwt.split('.')[1];
+    if (!payload) return null;
+
+    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+    const claims = JSON.parse(atob(padded)) as { exp?: unknown };
+    return typeof claims.exp === 'number' ? claims.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildSession(payload: Record<string, unknown>): BskySession {
+  const { accessJwt, refreshJwt, did } = payload;
+  if (
+    typeof accessJwt !== 'string' ||
+    typeof refreshJwt !== 'string' ||
+    typeof did !== 'string'
+  ) {
+    throw new Error('Bluesky session response did not include required fields');
+  }
+
+  const expiry = jwtExpiryMs(accessJwt);
+  return {
+    accessJwt,
+    refreshJwt,
+    did,
+    expiresAt:
+      expiry === null
+        ? Date.now() + BSKY_SESSION_TTL_MS
+        : Math.min(expiry - 60_000, Date.now() + BSKY_SESSION_TTL_MS),
+  };
+}
+
 function sessionRetryDelayMs(response: Response, attempt: number): number {
   const retryAfter = response.headers.get('retry-after');
   if (retryAfter) {
@@ -303,23 +342,7 @@ async function createBlueskySession(env: Env): Promise<BskySession> {
     );
 
     if (response.ok) {
-      const created = (await response.json()) as {
-        accessJwt?: string;
-        refreshJwt?: string;
-        did?: string;
-      };
-      if (!created.accessJwt || !created.refreshJwt || !created.did) {
-        throw new Error(
-          'Bluesky session response did not include required fields',
-        );
-      }
-
-      return {
-        accessJwt: created.accessJwt,
-        refreshJwt: created.refreshJwt,
-        did: created.did,
-        expiresAt: Date.now() + BSKY_SESSION_TTL_MS,
-      };
+      return buildSession((await response.json()) as Record<string, unknown>);
     }
 
     const body = await response.text();
@@ -341,6 +364,40 @@ async function createBlueskySession(env: Env): Promise<BskySession> {
   }
 }
 
+async function refreshBlueskySession(refreshJwt: string): Promise<BskySession> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(
+      `${BSKY_API}/xrpc/com.atproto.server.refreshSession`,
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${refreshJwt}` },
+        signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
+      },
+    );
+
+    if (response.ok) {
+      return buildSession((await response.json()) as Record<string, unknown>);
+    }
+
+    const body = await response.text();
+    if (
+      response.status === 429 &&
+      attempt < BSKY_SESSION_RETRY_DELAYS_MS.length
+    ) {
+      const delay = sessionRetryDelayMs(response, attempt);
+      console.warn(
+        `Bluesky session refresh rate limited; retrying in ${delay}ms`,
+      );
+      await sleep(delay);
+      continue;
+    }
+
+    throw new Error(
+      `Bluesky session refresh failed (${response.status}): ${body}`,
+    );
+  }
+}
+
 async function getBlueskySession(env: Env): Promise<BskySession> {
   if (bskSession && bskSession.expiresAt > Date.now()) {
     return bskSession;
@@ -352,6 +409,20 @@ async function getBlueskySession(env: Env): Promise<BskySession> {
   if (stored && stored.expiresAt > Date.now()) {
     bskSession = stored;
     return stored;
+  }
+
+  const refreshJwt = stored?.refreshJwt ?? env.BSKY_REFRESH_JWT?.trim();
+  if (refreshJwt) {
+    try {
+      bskSession = await refreshBlueskySession(refreshJwt);
+      await setMeta(env.DB, BSKY_SESSION_META_KEY, JSON.stringify(bskSession));
+      return bskSession;
+    } catch (error) {
+      console.warn(
+        'Bluesky session refresh failed; falling back to createSession:',
+        error instanceof Error ? error.message : error,
+      );
+    }
   }
 
   bskSession = await createBlueskySession(env);

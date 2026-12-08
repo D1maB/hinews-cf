@@ -150,10 +150,7 @@ export async function getMeta(
   db: Database,
   key: string,
 ): Promise<string | null> {
-  const row = await db
-    .prepare(GET_META)
-    .bind(key)
-    .first<{ value: string }>();
+  const row = await db.prepare(GET_META).bind(key).first<{ value: string }>();
   return row?.value ?? null;
 }
 

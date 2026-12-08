@@ -86,4 +86,5 @@ export interface Env {
   BSKY_ENABLED?: string | boolean;
   BSKY_HANDLE?: string;
   BSKY_APP_PASSWORD?: string;
+  BSKY_REFRESH_JWT?: string;
 }
