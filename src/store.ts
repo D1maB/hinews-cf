@@ -187,10 +187,12 @@ function minuteKey(value: string): string | null {
 }
 
 /**
- * The next item scheduled for the current minute, if any.
+ * The next item whose scheduled publication time has arrived, if any.
  *
- * Only items whose scheduled minute strictly equals the current minute are
- * considered, so overdue items are not published late. At most one item is
+ * An item is due once its scheduled minute is not later than the current
+ * minute, so items that missed their scheduled minute (for example because a
+ * publish attempt failed) are retried on a later run instead of being stranded.
+ * Items scheduled in a future minute are not due yet. At most one item is
  * returned per run to keep social posts paced.
  */
 export async function getDueItems(
@@ -199,13 +201,17 @@ export async function getDueItems(
 ): Promise<StoredItem[]> {
   const items = await listItems(db);
   const nowMinute = minuteKey(now.toISOString());
+  if (nowMinute === null) return [];
+
   return items
-    .filter(
-      (item) =>
+    .filter((item) => {
+      const scheduledMinute = minuteKey(item.scheduled_at ?? '');
+      return (
         item.status === 'scheduled' &&
-        item.scheduled_at !== null &&
-        minuteKey(item.scheduled_at) === nowMinute,
-    )
+        scheduledMinute !== null &&
+        scheduledMinute <= nowMinute
+      );
+    })
     .sort((a, b) =>
       String(a.scheduled_at ?? '').localeCompare(String(b.scheduled_at ?? '')),
     )

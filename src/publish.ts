@@ -590,7 +590,8 @@ export async function publishItem(
  * Publish the next due item to every enabled destination.
  *
  * The scheduled handler fires once per minute, so each run publishes at most
- * one item to keep social posts paced.
+ * one item to keep social posts paced. Items that fail to publish stay
+ * scheduled and become due again on a later run.
  */
 export async function publishScheduled(
   env: Env,
@@ -598,12 +599,16 @@ export async function publishScheduled(
   const due = await getDueItems(env.DB);
 
   if (due.length === 0) {
-    console.log('Published 0 item(s) to social');
+    console.log('No items due for social publishing');
     return { published: 0 };
   }
 
   const result = await publishItem(env, due[0]);
-  console.log(`Published ${result.published} item(s) to social`);
+  if (result.published > 0) {
+    console.log(`Published ${result.published} item(s) to social`);
+  } else {
+    console.log('Social publishing attempt did not complete');
+  }
 
   return result;
 }
