@@ -8,13 +8,13 @@ const INSERT_ITEM = `
 `;
 
 const LIST_ITEMS = `
-  SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published
+  SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
   FROM items
   ORDER BY id
 `;
 
 const LIST_NEW_ITEMS = `
-  SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published
+  SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
   FROM items
   WHERE status = 'new'
   ORDER BY id
@@ -62,8 +62,8 @@ const MARK_ITEM_PUBLISHED =
   "UPDATE items SET status = 'published' WHERE url = ? AND status = 'scheduled'";
 
 const MARK_TARGET_PUBLISHED: Record<PublishTarget, string> = {
-  telegram: `UPDATE items SET telegram_published = 1 WHERE url = ?`,
-  bluesky: `UPDATE items SET bsky_published = 1 WHERE url = ?`,
+  telegram: `UPDATE items SET telegram_published = 1, telegram_post_id = ? WHERE url = ?`,
+  bluesky: `UPDATE items SET bsky_published = 1, bsky_post_uri = ? WHERE url = ?`,
 };
 
 const SCORE_AND_SCHEDULE_ITEM = `
@@ -126,7 +126,7 @@ export async function getItemById(
   const { results } = await db
     .prepare(
       `
-      SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published
+      SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
       FROM items
       WHERE id = ?
       `,
@@ -220,15 +220,16 @@ export async function markPublished(
   return result.meta.changes ?? 0;
 }
 
-/** Record that one publishing destination accepted an item. */
+/** Record the destination's post id as proof that it accepted an item. */
 export async function markTargetPublished(
   db: Database,
   url: string,
   target: PublishTarget,
+  postId: string,
 ): Promise<number> {
   const result = await db
     .prepare(MARK_TARGET_PUBLISHED[target])
-    .bind(url)
+    .bind(postId, url)
     .run();
   return result.meta.changes ?? 0;
 }

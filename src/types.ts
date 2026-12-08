@@ -43,6 +43,8 @@ export interface StoredItem {
   embedding: string | null;
   telegram_published: number;
   bsky_published: number;
+  telegram_post_id: string | null;
+  bsky_post_uri: string | null;
 }
 
 /** Result returned by a `run` statement. */

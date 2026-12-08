@@ -19,7 +19,7 @@ const PROJECT_ROOT = path.resolve(
   '..',
 );
 
-const ITEM_COLUMNS = `feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published`;
+const ITEM_COLUMNS = `feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri`;
 
 interface D1QueryResult {
   results?: StoredItem[];

@@ -16,6 +16,8 @@ export interface FakeRow {
   embedding?: string | null;
   telegram_published?: number;
   bsky_published?: number;
+  telegram_post_id?: string | null;
+  bsky_post_uri?: string | null;
 }
 
 export interface FakeDatabase extends Database {
@@ -108,13 +110,16 @@ class FakeStatement implements DbStatement {
       sql.includes('update') &&
       (sql.includes('telegram_published') || sql.includes('bsky_published'))
     ) {
-      const url = String(this.args[0]);
+      const postId = String(this.args[0]);
+      const url = String(this.args[1] ?? this.args[0]);
       const row = this.database.rows.get(url);
       if (!row) return { meta: { changes: 0 } };
       if (sql.includes('telegram_published')) {
         row.telegram_published = 1;
+        row.telegram_post_id = postId;
       } else {
         row.bsky_published = 1;
+        row.bsky_post_uri = postId;
       }
       this.database.writes += 1;
       return { meta: { changes: 1 } };
@@ -224,6 +229,8 @@ class FakeStatement implements DbStatement {
       embedding: embedding == null ? null : String(embedding),
       telegram_published: 0,
       bsky_published: 0,
+      telegram_post_id: null,
+      bsky_post_uri: null,
     });
 
     return { meta: { changes: 1 } };
@@ -243,6 +250,8 @@ export function createFakeDb(rows: FakeRow[] = []): FakeDatabase {
           embedding: row.embedding ?? null,
           telegram_published: row.telegram_published ?? 0,
           bsky_published: row.bsky_published ?? 0,
+          telegram_post_id: row.telegram_post_id ?? null,
+          bsky_post_uri: row.bsky_post_uri ?? null,
         },
       ]),
     ),

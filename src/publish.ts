@@ -74,7 +74,7 @@ function buildPostText(item: StoredItem): string {
     : `${item.title}\n\n${item.url}`;
 }
 
-async function postToTelegram(env: Env, item: StoredItem): Promise<void> {
+async function postToTelegram(env: Env, item: StoredItem): Promise<string> {
   const token = env.TELEGRAM_BOT_TOKEN;
   const chatId = env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) {
@@ -99,7 +99,22 @@ async function postToTelegram(env: Env, item: StoredItem): Promise<void> {
     );
   }
 
-  console.log(`Published to Telegram: ${item.title} (${item.url})`);
+  const payload = (await response.json()) as {
+    ok?: unknown;
+    result?: { message_id?: unknown };
+  };
+  const messageId = payload.result?.message_id;
+  if (
+    payload.ok !== true ||
+    (typeof messageId !== 'number' && typeof messageId !== 'string')
+  ) {
+    throw new Error('Telegram response did not confirm the published message');
+  }
+
+  console.log(
+    `Published to Telegram: ${item.title} (${item.url}) message_id=${messageId}`,
+  );
+  return String(messageId);
 }
 
 function buildBlueskyText(item: StoredItem): string {
@@ -450,7 +465,7 @@ async function getBlueskySession(env: Env): Promise<BskySession> {
   return bskSession;
 }
 
-async function postToBluesky(env: Env, item: StoredItem): Promise<void> {
+async function postToBluesky(env: Env, item: StoredItem): Promise<string> {
   const session = await getBlueskySession(env);
 
   const preview = await fetchLinkPreview(item.url);
@@ -504,7 +519,15 @@ async function postToBluesky(env: Env, item: StoredItem): Promise<void> {
     );
   }
 
-  console.log(`Published to Bluesky: ${item.title} (${item.url})`);
+  const created = (await response.json()) as { uri?: unknown };
+  if (typeof created.uri !== 'string' || created.uri.length === 0) {
+    throw new Error('Bluesky response did not confirm the published post');
+  }
+
+  console.log(
+    `Published to Bluesky: ${item.title} (${item.url}) uri=${created.uri}`,
+  );
+  return created.uri;
 }
 
 /**
@@ -532,16 +555,17 @@ export async function publishItem(
     if (isPublishedTo(item, target)) continue;
 
     try {
-      if (target === 'telegram') {
-        await postToTelegram(env, item);
-      } else {
-        await postToBluesky(env, item);
-      }
-      await markTargetPublished(env.DB, item.url, target);
+      const postId =
+        target === 'telegram'
+          ? await postToTelegram(env, item)
+          : await postToBluesky(env, item);
+      await markTargetPublished(env.DB, item.url, target, postId);
       if (target === 'telegram') {
         item.telegram_published = 1;
+        item.telegram_post_id = postId;
       } else {
         item.bsky_published = 1;
+        item.bsky_post_uri = postId;
       }
     } catch (error) {
       allSucceeded = false;
