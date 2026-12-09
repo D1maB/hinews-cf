@@ -13,8 +13,8 @@
     "format:check": "docker-compose run --rm tools npx prettier --check .",
     "qa": "docker-compose run --rm tools sh -c \"npx prettier --check . && npx eslint . && npx tsc --noEmit && npx tsx --test\"",
     "deploy": "docker-compose run --rm deploy",
-    "db:migrate:prod": "npx wrangler d1 migrations apply hinews-cf --remote --env production",
-    "deploy:prod": "npm run db:migrate:prod && npx wrangler deploy --env production"
+    "db:migrate:prod": "docker-compose run --rm deploy sh -c \"npx wrangler d1 migrations apply DB --remote --config wrangler.toml\"",
+    "deploy:prod": "npm run deploy"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",
