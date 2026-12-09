@@ -34,8 +34,8 @@ docs: document local development commands
 Rules:
 
 - Write the summary in the imperative mood, lowercase, without a trailing period.
-- Keep the summary under 72 characters.
-- Add a body when the change needs context, wrapped at 72 characters.
+- Keep the summary short (prefer under 50 characters, max 72).
+- Keep the body brief; add it only when needed for context, wrapped at 72 characters.
 - Reference related issues in the footer (for example, `Closes #12`).
 
 ## Code style
