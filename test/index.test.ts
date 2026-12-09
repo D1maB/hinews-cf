@@ -100,18 +100,8 @@ test('renders every stored item from the database', async () => {
   }
 });
 
-test('renders items grouped with scheduled first (newest first), published last, and highlights next post', async () => {
+test('renders items grouped with next to post first, scheduled older to newer, published last', async () => {
   const db = createFakeDb([
-    {
-      feed_id: 'wccftech',
-      feed_name: 'Wccftech',
-      title: 'Older scheduled',
-      url: 'https://example.com/older',
-      published_at: '2024-01-02T00:00:00.000Z',
-      scheduled_at: '2026-11-02T10:00:00.000Z',
-      status: 'scheduled',
-      score: 70,
-    },
     {
       feed_id: 'kitguru',
       feed_name: 'KitGuru',
@@ -121,6 +111,16 @@ test('renders items grouped with scheduled first (newest first), published last,
       scheduled_at: '2026-11-02T12:34:00.000Z',
       status: 'scheduled',
       score: 80,
+    },
+    {
+      feed_id: 'wccftech',
+      feed_name: 'Wccftech',
+      title: 'Older scheduled',
+      url: 'https://example.com/older',
+      published_at: '2024-01-02T00:00:00.000Z',
+      scheduled_at: '2026-11-02T10:00:00.000Z',
+      status: 'scheduled',
+      score: 70,
     },
     {
       feed_id: 'techpowerup',
@@ -141,12 +141,12 @@ test('renders items grouped with scheduled first (newest first), published last,
     (match) => match[0],
   );
   assert.equal(items.length, 3);
-  assert.match(items[0] ?? '', /Newest scheduled/);
-  assert.match(items[1] ?? '', /Older scheduled/);
-  assert.match(items[1] ?? '', /Next to post/);
-  assert.match(items[1] ?? '', /class="next"/);
+  assert.match(items[0] ?? '', /Older scheduled/);
+  assert.match(items[0] ?? '', /Next to post/);
+  assert.match(items[0] ?? '', /class="next"/);
+  assert.match(items[1] ?? '', /Newest scheduled/);
   assert.match(items[2] ?? '', /Published story/);
-  assert.doesNotMatch(items[0] ?? '', /Next to post/);
+  assert.doesNotMatch(items[1] ?? '', /Next to post/);
   assert.doesNotMatch(items[2] ?? '', /Next to post/);
 });
 

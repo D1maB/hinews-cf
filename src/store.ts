@@ -314,7 +314,7 @@ function timeValue(value: string | null | undefined): number {
   return Number.isNaN(time) ? 0 : time;
 }
 
-/** Sort items for the index page: scheduled/new first (newest first), published last. */
+/** Sort items for the index page: next to post first, scheduled older to newer, published last. */
 export function sortByScheduled(items: StoredItem[]): StoredItem[] {
   return [...items].sort((a, b) => {
     const rank = statusRank(a.status) - statusRank(b.status);
@@ -324,10 +324,14 @@ export function sortByScheduled(items: StoredItem[]): StoredItem[] {
       return timeValue(b.scheduled_at) - timeValue(a.scheduled_at);
     }
 
-    return (
-      timeValue(b.scheduled_at) - timeValue(a.scheduled_at) ||
-      timeValue(b.created_at) - timeValue(a.created_at)
-    );
+    const aTime = timeValue(a.scheduled_at);
+    const bTime = timeValue(b.scheduled_at);
+    const aMissing = aTime === 0 ? 1 : 0;
+    const bMissing = bTime === 0 ? 1 : 0;
+    if (aMissing !== bMissing) return aMissing - bMissing;
+    if (aTime !== bTime) return aTime - bTime;
+
+    return timeValue(a.created_at) - timeValue(b.created_at);
   });
 }
 
