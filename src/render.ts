@@ -48,7 +48,7 @@ export function formatSyncDate(value: string | null | undefined): string {
   return `${date.getUTCDate()} ${monthName} ${date.getUTCFullYear()} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
-export function renderItem(item: StoredItem): string {
+export function renderItem(item: StoredItem, isNextToPost = false): string {
   const published = formatDate(item.published_at);
   const scoreValue = item.score != null ? Number(item.score) : null;
   const scoreClass =
@@ -72,6 +72,9 @@ export function renderItem(item: StoredItem): string {
   const scheduled = scheduledAt
     ? `<time class="scheduled">Scheduled: ${escapeHtml(scheduledAt)}</time>`
     : '';
+  const nextBadge = isNextToPost
+    ? '<span class="next-post">Next to post</span>'
+    : '';
 
   const source = item.feed_name
     ? `<div class="source">Source: ${escapeHtml(item.feed_name)}</div>`
@@ -83,10 +86,10 @@ export function renderItem(item: StoredItem): string {
     ? `<div class="excerpt">${escapeHtml(item.description)}</div>`
     : '';
 
-  return `<li>
+  return `<li${isNextToPost ? ' class="next"' : ''}>
   <a href="${escapeHtml(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
   ${excerpt}
-  <div class="meta">${score}${time}${created}${scheduled}</div>
+  <div class="meta">${nextBadge}${score}${time}${created}${scheduled}</div>
   ${source}
   ${status}
 </li>`;
@@ -97,6 +100,7 @@ export function renderPage(
   total: number,
   lastSync: string | null = null,
   items: StoredItem[] = [],
+  nextToPostUrl: string | null = null,
 ): string {
   const sourceLabel = 'RSS feeds';
   const counts = new Map<string, number>();
@@ -113,7 +117,7 @@ export function renderPage(
 
   const list =
     items.length > 0
-      ? `<ul class="items">${items.map((item) => renderItem(item)).join('')}</ul>`
+      ? `<ul class="items">${items.map((item) => renderItem(item, item.url === nextToPostUrl)).join('')}</ul>`
       : '<p class="empty">No stored items yet.</p>';
   return `<!doctype html>
 <html lang="en">
@@ -171,9 +175,10 @@ export function renderPage(
       border-radius: 0.5rem;
       margin-bottom: 0.75rem;
     }
+    .items li.next { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
     .items li a { color: var(--text); text-decoration: none; font-weight: 500; }
     .items li a:hover { color: var(--accent); }
-    .meta { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; }
+    .meta { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; flex-wrap: wrap; }
     .source { margin-top: 0.25rem; color: var(--muted); font-size: 0.75rem; }
     .status { margin-top: 0.25rem; color: var(--muted); font-size: 0.75rem; }
     .excerpt { margin: 0.2rem 0; color: var(--muted); font-size: 0.85rem; }
@@ -185,6 +190,18 @@ export function renderPage(
       color: var(--score-text);
       font-size: 0.75rem;
       font-weight: 600;
+    }
+    .next-post {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    @media (prefers-color-scheme: dark) {
+      .next-post { background: #1e3a8a; color: #bfdbfe; }
     }
     .score.high { background: #dcfce7; color: #166534; }
     .score.mid { background: #fef9c3; color: #854d0e; }

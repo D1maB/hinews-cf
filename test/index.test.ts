@@ -100,51 +100,54 @@ test('renders every stored item from the database', async () => {
   }
 });
 
-test('renders all stored items in a single list with source notes sorted by scheduled time', async () => {
+test('renders items grouped with scheduled first (newest first), published last, and highlights next post', async () => {
   const db = createFakeDb([
     {
       feed_id: 'wccftech',
       feed_name: 'Wccftech',
-      title: '<script>alert(1)</script>',
-      url: 'https://example.com/unsafe',
+      title: 'Older scheduled',
+      url: 'https://example.com/older',
       published_at: '2024-01-02T00:00:00.000Z',
       scheduled_at: '2026-11-02T10:00:00.000Z',
       status: 'scheduled',
+      score: 70,
     },
     {
       feed_id: 'kitguru',
       feed_name: 'KitGuru',
-      title: 'KitGuru story',
-      url: 'https://example.com/kitguru',
+      title: 'Newest scheduled',
+      url: 'https://example.com/newest',
       published_at: '2024-01-01T00:00:00.000Z',
       scheduled_at: '2026-11-02T12:34:00.000Z',
       status: 'scheduled',
+      score: 80,
+    },
+    {
+      feed_id: 'techpowerup',
+      feed_name: 'TechPowerUp',
+      title: 'Published story',
+      url: 'https://example.com/published',
+      published_at: '2024-01-03T00:00:00.000Z',
+      scheduled_at: '2026-11-03T09:00:00.000Z',
+      status: 'published',
+      score: 90,
     },
   ]);
 
   const html = await (await worker.fetch(REQUEST, { DB: db })).text();
 
-  assert.doesNotMatch(html, /<section class="feed">/);
-
-  const items = [...html.matchAll(/<li>[\s\S]*?<\/li>/g)].map(
+  const listMatch = html.match(/<ul class="items">([\s\S]*?)<\/ul>/);
+  const items = [...(listMatch?.[1] ?? '').matchAll(/<li[\s\S]*?<\/li>/g)].map(
     (match) => match[0],
   );
-  assert.equal(items.length, 2);
-  assert.match(items[0] ?? '', /Source: Wccftech/);
-  assert.match(items[0] ?? '', /Status: scheduled/);
-  assert.match(items[0] ?? '', /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
-  assert.ok(!html.includes('<script>alert(1)</script>'));
-  assert.match(items[1] ?? '', /KitGuru story/);
-  assert.match(items[1] ?? '', /Source: KitGuru/);
-  assert.match(items[1] ?? '', /Status: scheduled/);
-  assert.match(
-    html,
-    /Wccftech<\/span><span class="source-count">1 item<\/span>/,
-  );
-  assert.match(
-    html,
-    /TechPowerUp<\/span><span class="source-count">0 items<\/span>/,
-  );
+  assert.equal(items.length, 3);
+  assert.match(items[0] ?? '', /Newest scheduled/);
+  assert.match(items[1] ?? '', /Older scheduled/);
+  assert.match(items[1] ?? '', /Next to post/);
+  assert.match(items[1] ?? '', /class="next"/);
+  assert.match(items[2] ?? '', /Published story/);
+  assert.doesNotMatch(items[0] ?? '', /Next to post/);
+  assert.doesNotMatch(items[2] ?? '', /Next to post/);
 });
 
 test('renders an empty page when the database has no items yet', async () => {

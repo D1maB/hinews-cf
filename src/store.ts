@@ -304,9 +304,42 @@ export async function deleteItemsByUrls(
   );
 }
 
-/** Sort stored items by scheduled publication time. */
+function statusRank(status: string): number {
+  return status === 'published' ? 1 : 0;
+}
+
+function timeValue(value: string | null | undefined): number {
+  if (!value) return 0;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? 0 : time;
+}
+
+/** Sort items for the index page: scheduled/new first (newest first), published last. */
 export function sortByScheduled(items: StoredItem[]): StoredItem[] {
-  return [...items].sort((a, b) =>
-    (a.scheduled_at ?? '').localeCompare(b.scheduled_at ?? ''),
+  return [...items].sort((a, b) => {
+    const rank = statusRank(a.status) - statusRank(b.status);
+    if (rank !== 0) return rank;
+
+    if (a.status === 'published') {
+      return timeValue(b.scheduled_at) - timeValue(a.scheduled_at);
+    }
+
+    return (
+      timeValue(b.scheduled_at) - timeValue(a.scheduled_at) ||
+      timeValue(b.created_at) - timeValue(a.created_at)
+    );
+  });
+}
+
+/** The next scheduled item that will be posted to socials. */
+export function getNextToPublish(items: StoredItem[]): StoredItem | null {
+  const scheduled = items.filter(
+    (item) => item.status === 'scheduled' && item.scheduled_at,
+  );
+  if (scheduled.length === 0) return null;
+  return scheduled.reduce((next, item) =>
+    String(item.scheduled_at).localeCompare(String(next.scheduled_at)) < 0
+      ? item
+      : next,
   );
 }

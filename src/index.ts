@@ -3,6 +3,7 @@ import {
   listItems,
   getLastSync,
   deleteOldItems,
+  getNextToPublish,
   sortByScheduled,
 } from './store.js';
 import { ingestNews } from './ingest.js';
@@ -16,9 +17,13 @@ async function handleRequest(env: Env): Promise<Response> {
     const items = await listItems(env.DB);
     const lastSync = await getLastSync(env.DB);
     const allItems = sortByScheduled(items);
-    return new Response(renderPage(feeds, items.length, lastSync, allItems), {
-      headers: { 'content-type': 'text/html;charset=UTF-8' },
-    });
+    const nextToPostUrl = getNextToPublish(items)?.url ?? null;
+    return new Response(
+      renderPage(feeds, items.length, lastSync, allItems, nextToPostUrl),
+      {
+        headers: { 'content-type': 'text/html;charset=UTF-8' },
+      },
+    );
   } catch (error) {
     console.error('Request handling failed', error);
     return new Response('Internal Server Error', { status: 500 });
