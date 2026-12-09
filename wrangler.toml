@@ -9,9 +9,9 @@ compatibility_date = "2025-01-01"
 ENVIRONMENT = "production"
 
 # Refresh stored headlines twice a day.
-# Publish every minute, ingest every 12 hours, cleanup published items every 7 days.
+# Publish every minute, ingest every 12 hours, cleanup items older than 24 hours daily.
 [triggers]
-crons = ["* * * * *", "0 */12 * * *", "0 0 */7 * *"]
+crons = ["* * * * *", "0 */12 * * *", "0 0 * * *"]
 
 # Create the database with `wrangler d1 create hinews-cf` and replace the id.
 [[d1_databases]]

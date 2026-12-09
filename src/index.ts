@@ -2,7 +2,7 @@ import { getFeeds } from './feeds.js';
 import {
   listItems,
   getLastSync,
-  deletePublished,
+  deleteOldItems,
   sortByScheduled,
 } from './store.js';
 import { ingestNews } from './ingest.js';
@@ -45,8 +45,8 @@ function handleScheduled(
       }
       ctx.waitUntil(publishScheduled(env));
       break;
-    case '0 0 */7 * *':
-      ctx.waitUntil(deletePublished(env.DB));
+    case '0 0 * * *':
+      ctx.waitUntil(deleteOldItems(env.DB));
       break;
     default:
       ctx.waitUntil(

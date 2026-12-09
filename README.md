@@ -159,12 +159,13 @@ and there is a case-insensitive unique index on `title`, so the same story is ne
 twice even though ingestion runs repeatedly.
 
 Each ingestion appends new rows; existing rows are left in place. Newly stored items are
-spread randomly across the next 12-hour window. Published rows are deleted by the weekly
+spread randomly across the next 12-hour window. Items older than 24 hours (by
+`created_at`, the time the item was added to the database) are deleted by the daily
 cleanup cron.
 
 Cron triggers run publishing every minute, ingestion every 12 hours, and cleanup every
-seven days (the `0 0 */7 * *` expression fires on days 1, 8, 15, 22, and 29). Publishing
-only runs when `ENVIRONMENT=production`, so local runs cannot post to real social accounts.
+24 hours (`0 0 * * *`). Publishing only runs when `ENVIRONMENT=production`, so local runs
+cannot post to real social accounts.
 Locally, `wrangler dev --test-scheduled` exposes the same handler at `/__scheduled`; passing
 the publishing cron expression exits with
 `Skipping social publishing outside production`.

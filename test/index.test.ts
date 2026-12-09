@@ -204,15 +204,17 @@ test('scheduled runs append fresh items without clearing existing ones', async (
   assert.equal(db.rows.size, 3);
 });
 
-test('scheduled cleanup removes published items every 7 days', async (t) => {
+test('scheduled cleanup removes items older than 24 hours every day', async (t) => {
   t.mock.method(console, 'log', () => {});
+  const now = Date.now();
   const db = createFakeDb([
     {
       feed_id: 'kitguru',
       feed_name: 'KitGuru',
-      title: 'Published story',
-      url: 'https://example.com/published',
+      title: 'Old story',
+      url: 'https://example.com/old',
       published_at: '2024-01-01T00:00:00.000Z',
+      created_at: new Date(now - 25 * 60 * 60 * 1000).toISOString(),
       status: 'published',
       scheduled_at: '2026-11-01T10:00:00.000Z',
       score: 0,
@@ -220,20 +222,21 @@ test('scheduled cleanup removes published items every 7 days', async (t) => {
     {
       feed_id: 'kitguru',
       feed_name: 'KitGuru',
-      title: 'Scheduled story',
-      url: 'https://example.com/scheduled',
+      title: 'Fresh story',
+      url: 'https://example.com/fresh',
       published_at: '2024-01-02T00:00:00.000Z',
+      created_at: new Date(now - 1 * 60 * 60 * 1000).toISOString(),
       status: 'scheduled',
       scheduled_at: '2026-11-02T10:00:00.000Z',
       score: 0,
     },
   ]);
 
-  await runScheduled({ DB: db }, '0 0 */7 * *');
+  await runScheduled({ DB: db }, '0 0 * * *');
 
   assert.equal(db.rows.size, 1);
-  assert.ok(!db.rows.has('https://example.com/published'));
-  assert.ok(db.rows.has('https://example.com/scheduled'));
+  assert.ok(!db.rows.has('https://example.com/old'));
+  assert.ok(db.rows.has('https://example.com/fresh'));
 });
 
 test('scheduled runs publish due items on the every-minute cron', async (t) => {

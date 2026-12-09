@@ -3,18 +3,18 @@ import type { Database, NewItem, PublishTarget, StoredItem } from './types.js';
 const SCHEDULE_WINDOW_MINUTES = 12 * 60;
 
 const INSERT_ITEM = `
-  INSERT OR IGNORE INTO items (feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  INSERT OR IGNORE INTO items (feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 const LIST_ITEMS = `
-  SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
+  SELECT feed_id, feed_name, title, url, published_at, created_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
   FROM items
   ORDER BY id
 `;
 
 const LIST_NEW_ITEMS = `
-  SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
+  SELECT feed_id, feed_name, title, url, published_at, created_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
   FROM items
   WHERE status = 'new'
   ORDER BY id
@@ -56,7 +56,7 @@ const GET_META = `SELECT value FROM meta WHERE key = ?`;
 const SET_META = `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
 
 const SELECT_SCHEDULED_AT = `SELECT scheduled_at FROM items`;
-const DELETE_PUBLISHED = "DELETE FROM items WHERE status = 'published'";
+const DELETE_OLD_ITEMS = `DELETE FROM items WHERE created_at < ?`;
 const DELETE_ITEM_BY_URL = 'DELETE FROM items WHERE url = ?';
 const MARK_ITEM_PUBLISHED =
   "UPDATE items SET status = 'published' WHERE url = ? AND status = 'scheduled'";
@@ -93,6 +93,7 @@ export async function saveItems(
 
   if (newItems.length === 0) return 0;
 
+  const createdAt = new Date().toISOString();
   const statements = newItems.map((item) => {
     const scheduledAt = item.scheduledAt ?? null;
     const status = scheduledAt ? 'scheduled' : 'new';
@@ -109,6 +110,7 @@ export async function saveItems(
         scheduledAt,
         item.description ?? null,
         item.embedding ?? null,
+        createdAt,
       );
   });
 
@@ -126,7 +128,7 @@ export async function getItemById(
   const { results } = await db
     .prepare(
       `
-      SELECT feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
+      SELECT feed_id, feed_name, title, url, published_at, created_at, score, status, scheduled_at, description, embedding, telegram_published, bsky_published, telegram_post_id, bsky_post_uri
       FROM items
       WHERE id = ?
       `,
@@ -275,9 +277,15 @@ export function buildScheduledAt(baseTime: number, itemCount: number): string {
   return scheduledTime.toISOString();
 }
 
-/** Delete items that have already been published to their destinations. */
-export async function deletePublished(db: Database): Promise<number> {
-  const result = await db.prepare(DELETE_PUBLISHED).run();
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Delete items created more than 24 hours ago. */
+export async function deleteOldItems(
+  db: Database,
+  now: Date = new Date(),
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - DAY_MS).toISOString();
+  const result = await db.prepare(DELETE_OLD_ITEMS).bind(cutoff).run();
   return result.meta.changes ?? 0;
 }
 

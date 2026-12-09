@@ -9,6 +9,8 @@ export interface FakeRow {
   title: string;
   url: string;
   published_at?: string | null;
+  first_seen_at?: string | null;
+  created_at?: string | null;
   score?: number | null;
   status?: string;
   scheduled_at?: string | null;
@@ -132,6 +134,19 @@ class FakeStatement implements DbStatement {
         this.database.writes += 1;
         return { meta: { changes } };
       }
+      if (sql.includes('created_at < ?')) {
+        const cutoff = String(this.args[0]);
+        let changes = 0;
+        for (const [url, row] of [...this.database.rows.entries()]) {
+          const createdAt = row.created_at ?? row.first_seen_at ?? null;
+          if (createdAt !== null && createdAt < cutoff) {
+            this.database.rows.delete(url);
+            changes += 1;
+          }
+        }
+        this.database.writes += 1;
+        return { meta: { changes } };
+      }
       if (sql.includes("status = 'published'")) {
         let changes = 0;
         for (const [url, row] of [...this.database.rows.entries()]) {
@@ -196,6 +211,7 @@ class FakeStatement implements DbStatement {
       scheduledAt,
       description,
       embedding,
+      createdAt,
     ] = this.args;
     const rowUrl = String(url);
     const rowTitle = String(title);
@@ -215,6 +231,7 @@ class FakeStatement implements DbStatement {
     }
 
     this.database.writes += 1;
+    const now = new Date().toISOString();
     this.database.rows.set(rowUrl, {
       id: this.database.rows.size + 1,
       feed_id: String(feedId),
@@ -222,6 +239,8 @@ class FakeStatement implements DbStatement {
       title: rowTitle,
       url: rowUrl,
       published_at: publishedAt == null ? null : String(publishedAt),
+      first_seen_at: now,
+      created_at: createdAt == null ? now : String(createdAt),
       score: typeof score === 'number' ? score : null,
       status: String(status ?? 'new'),
       scheduled_at: scheduledAt == null ? null : String(scheduledAt),

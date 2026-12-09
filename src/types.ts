@@ -36,6 +36,7 @@ export interface StoredItem {
   title: string;
   url: string;
   published_at: string | null;
+  created_at: string | null;
   score: number | null;
   status: string;
   scheduled_at: string | null;

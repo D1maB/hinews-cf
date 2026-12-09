@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   buildScheduledAt,
-  deletePublished,
+  deleteOldItems,
   getDueItems,
   listNewItems,
   saveItems,
@@ -24,7 +24,7 @@ function makeItem(overrides: Partial<NewItem> = {}): NewItem {
   };
 }
 
-test('saveItems persists the description and target flags', async () => {
+test('saveItems persists the description, target flags, and created_at', async () => {
   const db = createFakeDb();
 
   const inserted = await saveItems(db, [
@@ -37,6 +37,8 @@ test('saveItems persists the description and target flags', async () => {
   assert.equal(row?.status, 'new');
   assert.equal(row?.telegram_published, 0);
   assert.equal(row?.bsky_published, 0);
+  assert.equal(typeof row?.created_at, 'string');
+  assert.ok(!Number.isNaN(Date.parse(row?.created_at ?? '')));
 });
 
 test('saveItems skips duplicate URLs and titles', async () => {
@@ -142,15 +144,16 @@ test('getDueItems allows a 1-minute grace for cron delay', async () => {
   );
 });
 
-test('deletes only published items', async (t) => {
-  t.mock.method(console, 'log', () => {});
+test('deleteOldItems removes items created more than 24 hours ago', async () => {
+  const now = new Date('2026-11-03T12:00:00.000Z');
   const db = createFakeDb([
     {
       feed_id: 'kitguru',
       feed_name: 'KitGuru',
-      title: 'Published story',
-      url: 'https://example.com/published',
+      title: 'Old story',
+      url: 'https://example.com/old',
       published_at: '2024-01-01T00:00:00.000Z',
+      created_at: '2026-11-02T11:59:59.000Z',
       status: 'published',
       scheduled_at: '2026-11-02T12:00:00.000Z',
       score: 60,
@@ -158,51 +161,51 @@ test('deletes only published items', async (t) => {
     {
       feed_id: 'kitguru',
       feed_name: 'KitGuru',
-      title: 'Scheduled story',
-      url: 'https://example.com/scheduled',
+      title: 'Exactly 24h old story',
+      url: 'https://example.com/exact',
       published_at: '2024-01-02T00:00:00.000Z',
-      status: 'new',
+      created_at: '2026-11-02T12:00:00.000Z',
+      status: 'scheduled',
       scheduled_at: '2026-11-03T12:00:00.000Z',
       score: 70,
     },
     {
       feed_id: 'kitguru',
       feed_name: 'KitGuru',
-      title: 'New story',
-      url: 'https://example.com/new',
+      title: 'Fresh story',
+      url: 'https://example.com/fresh',
       published_at: '2024-01-03T00:00:00.000Z',
+      created_at: '2026-11-02T12:00:01.000Z',
       status: 'new',
       score: 80,
     },
   ]);
 
-  assert.equal(db.rows.size, 3);
-
-  const deleted = await deletePublished(db);
+  const deleted = await deleteOldItems(db, now);
 
   assert.equal(deleted, 1);
   assert.equal(db.rows.size, 2);
-  assert.ok(!db.rows.has('https://example.com/published'));
-  assert.ok(db.rows.has('https://example.com/scheduled'));
-  assert.ok(db.rows.has('https://example.com/new'));
+  assert.ok(!db.rows.has('https://example.com/old'));
+  assert.ok(db.rows.has('https://example.com/exact'));
+  assert.ok(db.rows.has('https://example.com/fresh'));
 });
 
-test('deletePublished returns 0 when no published items', async (t) => {
-  t.mock.method(console, 'log', () => {});
+test('deleteOldItems returns 0 when there are no old items', async () => {
+  const now = new Date('2026-11-03T12:00:00.000Z');
   const db = createFakeDb([
     {
       feed_id: 'kitguru',
       feed_name: 'KitGuru',
-      title: 'Scheduled story',
-      url: 'https://example.com/scheduled',
+      title: 'Fresh story',
+      url: 'https://example.com/fresh',
       published_at: '2024-01-02T00:00:00.000Z',
+      created_at: '2026-11-03T11:00:00.000Z',
       status: 'new',
-      scheduled_at: '2026-11-03T12:00:00.000Z',
       score: 70,
     },
   ]);
 
-  const deleted = await deletePublished(db);
+  const deleted = await deleteOldItems(db, now);
 
   assert.equal(deleted, 0);
   assert.equal(db.rows.size, 1);
