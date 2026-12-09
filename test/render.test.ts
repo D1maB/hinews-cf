@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatDate, formatSyncDate } from '../src/render.ts';
+import { formatDate, formatSyncDate, renderItem } from '../src/render.ts';
+import type { StoredItem } from '../src/types.ts';
 
 test('formatDate renders dates in UTC', () => {
   assert.equal(formatDate('2026-11-02T23:30:00.000Z'), 'Nov 2, 2026');
@@ -19,4 +20,31 @@ test('date formatters return an empty string for invalid input', () => {
   assert.equal(formatDate('not-a-date'), '');
   assert.equal(formatSyncDate(undefined), '');
   assert.equal(formatSyncDate('not-a-date'), '');
+});
+
+test('renderItem shows created date before scheduled date', () => {
+  const html = renderItem({
+    feed_id: 'kitguru',
+    feed_name: 'KitGuru',
+    title: 'Story',
+    url: 'https://example.com/story',
+    published_at: '2026-11-01T00:00:00.000Z',
+    created_at: '2026-11-02T10:00:00.000Z',
+    score: 80,
+    status: 'scheduled',
+    scheduled_at: '2026-11-02T12:30:00.000Z',
+    description: null,
+    embedding: null,
+    telegram_published: 0,
+    bsky_published: 0,
+    telegram_post_id: null,
+    bsky_post_uri: null,
+  } satisfies StoredItem);
+
+  assert.match(html, /Added: 2 November 2026 10:00/);
+  assert.match(html, /Scheduled: 2 November 2026 12:30/);
+  assert.ok(
+    html.indexOf('Added: 2 November 2026 10:00') <
+      html.indexOf('Scheduled: 2 November 2026 12:30'),
+  );
 });

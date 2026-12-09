@@ -64,6 +64,10 @@ export function renderItem(item: StoredItem): string {
       ? `<span class="score${scoreClass}">${escapeHtml(String(scoreValue))}</span>`
       : '';
   const time = published ? `<time>${escapeHtml(published)}</time>` : '';
+  const createdAt = formatSyncDate(item.created_at);
+  const created = createdAt
+    ? `<time class="created">Added: ${escapeHtml(createdAt)}</time>`
+    : '';
   const scheduledAt = formatSyncDate(item.scheduled_at);
   const scheduled = scheduledAt
     ? `<time class="scheduled">Scheduled: ${escapeHtml(scheduledAt)}</time>`
@@ -82,7 +86,7 @@ export function renderItem(item: StoredItem): string {
   return `<li>
   <a href="${escapeHtml(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
   ${excerpt}
-  <div class="meta">${score}${time}${scheduled}</div>
+  <div class="meta">${score}${time}${created}${scheduled}</div>
   ${source}
   ${status}
 </li>`;
