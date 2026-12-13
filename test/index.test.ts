@@ -311,3 +311,23 @@ test('temporary ingest endpoint runs the same ingestion as the scheduled default
   assert.equal(db.rows.size, 2);
   assert.equal(result.inserted, 2);
 });
+
+test('renders stored item titles and descriptions with HTML entities decoded', async () => {
+  const db = createFakeDb([
+    {
+      feed_id: 'kitguru',
+      feed_name: 'KitGuru',
+      title: 'Rocky&#039;s big GPU &amp; CPU launch',
+      url: 'https://example.com/story',
+      published_at: '2024-01-01T00:00:00.000Z',
+      description: 'It&#39;s a &quot;great&quot; day.',
+    },
+  ]);
+
+  const response = await worker.fetch(REQUEST, { DB: db });
+  const html = await response.text();
+
+  assert.ok(html.includes('Rocky&#39;s big GPU &amp; CPU launch'));
+  assert.ok(html.includes('It&#39;s a &quot;great&quot; day.'));
+  assert.ok(!html.includes('&#039;'));
+});

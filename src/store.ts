@@ -210,7 +210,8 @@ export async function getDueItems(
 
   return items
     .filter((item) => {
-      if (item.status !== 'scheduled' || item.scheduled_at === null) return false;
+      if (item.status !== 'scheduled' || item.scheduled_at === null)
+        return false;
       const scheduledMinute = minuteKey(item.scheduled_at);
       if (scheduledMinute === null) return false;
       const ageMs = nowMs - minuteValue(scheduledMinute);

@@ -48,3 +48,27 @@ test('renderItem shows created date before scheduled date', () => {
       html.indexOf('Scheduled: 2 November 2026 12:30'),
   );
 });
+
+test('renderItem decodes HTML entities in titles and descriptions', () => {
+  const html = renderItem({
+    feed_id: 'kitguru',
+    feed_name: 'KitGuru',
+    title: 'Rocky&#039;s big GPU &amp; CPU launch',
+    url: 'https://example.com/story',
+    published_at: '2026-11-01T00:00:00.000Z',
+    created_at: '2026-11-02T10:00:00.000Z',
+    score: 80,
+    status: 'scheduled',
+    scheduled_at: '2026-11-02T12:30:00.000Z',
+    description: 'It&#39;s a &quot;great&quot; day.',
+    embedding: null,
+    telegram_published: 0,
+    bsky_published: 0,
+    telegram_post_id: null,
+    bsky_post_uri: null,
+  } satisfies StoredItem);
+
+  assert.match(html, /Rocky&#39;s big GPU &amp; CPU launch/);
+  assert.match(html, /It&#39;s a &quot;great&quot; day\./);
+  assert.doesNotMatch(html, /&amp;#039;|&amp;#39;|&amp;quot;|&amp;amp;/);
+});

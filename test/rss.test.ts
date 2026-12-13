@@ -104,6 +104,42 @@ test('parseRssFeed parses JSON feed items', () => {
   assert.equal(items[0]?.description, 'A JSON feed item.');
 });
 
+test('parseRssFeed decodes HTML entities in titles and descriptions', () => {
+  const xml = `<?xml version="1.0"?>
+  <rss version="2.0"><channel>
+    <item>
+      <title>Rocky&#039;s big GPU &amp; CPU launch</title>
+      <link>https://example.com/story</link>
+      <description>It&#039;s a &quot;great&quot; day &mdash; really.</description>
+      <pubDate>${new Date().toUTCString()}</pubDate>
+    </item>
+  </channel></rss>`;
+
+  const items = parseRssFeed(xml);
+
+  assert.equal(items[0]?.title, "Rocky's big GPU & CPU launch");
+  assert.equal(items[0]?.description, `It's a "great" day \u2014 really.`);
+});
+
+test('parseRssFeed decodes HTML entities in JSON feed items', () => {
+  const json = JSON.stringify({
+    version: 'https://jsonfeed.org/version/1.1',
+    items: [
+      {
+        title: 'Intel&#039;s next chip',
+        url: 'https://example.com/json-entity',
+        content_text: 'Bob&#39;s &amp; Alice&#39;s test.',
+        date_published: TWO_HOURS_AGO,
+      },
+    ],
+  });
+
+  const items = parseRssFeed(json);
+
+  assert.equal(items[0]?.title, "Intel's next chip");
+  assert.equal(items[0]?.description, "Bob's & Alice's test.");
+});
+
 test('fetchRssItems turns feed entries into news items with score 0', async (t) => {
   t.mock.method(console, 'warn', () => {});
   mockFetch(t, RSS_XML);

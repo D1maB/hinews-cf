@@ -1,6 +1,10 @@
 import { XMLParser } from 'fast-xml-parser';
 
-import { MAX_DESCRIPTION_LENGTH, truncateToSentence } from './feeds.js';
+import {
+  decodeHtmlEntities,
+  MAX_DESCRIPTION_LENGTH,
+  truncateToSentence,
+} from './feeds.js';
 import type { FeedConfig, SearchItem } from './types.js';
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -57,11 +61,15 @@ function textValue(value: unknown): string {
   return '';
 }
 
-/** Strip HTML markup and decode basic entities from a feed description. */
+/** Strip HTML markup and decode common entities from feed text. */
 function stripHtml(value: string): string {
-  return value
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
+  return decodeHtmlEntities(
+    value
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  )
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -69,7 +77,10 @@ function stripHtml(value: string): string {
 function cleanDescription(value: string): string {
   return value
     .replace(/\s*(?:\[\.\.\.]|\.\.\.|…)\s*$/g, '')
-    .replace(/\s*Read\s+(?:the\s+)?(?:Entire|Full|Complete|More|Rest(?:\s+of\s+the)?|Whole)\s+(?:Article|Story|Post)\s*\.?\s*$/i, '')
+    .replace(
+      /\s*Read\s+(?:the\s+)?(?:Entire|Full|Complete|More|Rest(?:\s+of\s+the)?|Whole)\s+(?:Article|Story|Post)\s*\.?\s*$/i,
+      '',
+    )
     .replace(/\s*(?:\[\.\.\.]|\.\.\.|…)\s*$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -177,7 +188,7 @@ function parseJsonFeed(content: string): RssItem[] {
     if (!title || !url) return [];
 
     const description =
-      textValue(item.content_text) ||
+      decodeHtmlEntities(textValue(item.content_text)) ||
       stripHtml(textValue(item.content_html)) ||
       stripHtml(textValue(item.summary));
     const publishedAt = toIsoDate(
@@ -189,7 +200,10 @@ function parseJsonFeed(content: string): RssItem[] {
         title,
         url,
         description: cleanDescription(
-          truncateToSentence(cleanDescription(description), MAX_DESCRIPTION_LENGTH),
+          truncateToSentence(
+            cleanDescription(description),
+            MAX_DESCRIPTION_LENGTH,
+          ),
         ),
         publishedAt,
       },

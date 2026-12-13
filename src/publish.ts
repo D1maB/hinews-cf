@@ -5,7 +5,7 @@ import {
   markTargetPublished,
   setMeta,
 } from './store.js';
-import { truncateToSentence } from './feeds.js';
+import { decodeHtmlEntities, truncateToSentence } from './feeds.js';
 import type { Env, PublishTarget, StoredItem } from './types.js';
 
 const TELEGRAM_API = 'https://api.telegram.org';
@@ -78,9 +78,13 @@ function enabledTargets(env: Env): PublishTarget[] {
 }
 
 function buildPostText(item: StoredItem): string {
-  return item.description
-    ? `${item.title}\n\n${item.description}\n\n${item.url}`
-    : `${item.title}\n\n${item.url}`;
+  const title = decodeHtmlEntities(item.title);
+  const description = item.description
+    ? decodeHtmlEntities(item.description)
+    : '';
+  return description
+    ? `${title}\n\n${description}\n\n${item.url}`
+    : `${title}\n\n${item.url}`;
 }
 
 async function postToTelegram(env: Env, item: StoredItem): Promise<string> {
@@ -122,8 +126,9 @@ async function postToTelegram(env: Env, item: StoredItem): Promise<string> {
   }
 
   const postId = String(messageId);
+  const title = decodeHtmlEntities(item.title);
   console.log(
-    `Published to Telegram: ${item.title} (${item.url}) message_id=${postId}`,
+    `Published to Telegram: ${title} (${item.url}) message_id=${postId}`,
   );
   return postId;
 }
@@ -133,7 +138,10 @@ function buildBlueskyText(item: StoredItem): string {
     BSKY_POST_TEXT_LIMIT - item.url.length - 2,
     0,
   );
-  const title = truncateToSentence(item.title, maxTitleLength);
+  const title = truncateToSentence(
+    decodeHtmlEntities(item.title),
+    maxTitleLength,
+  );
   return title
     ? `${title}\n\n${item.url}`
     : truncateToSentence(item.url, BSKY_POST_TEXT_LIMIT);
@@ -224,8 +232,8 @@ async function fetchLinkPreview(url: string): Promise<LinkPreview | null> {
     const thumbUrl = thumbRaw ? resolveUrl(thumbRaw, url) : '';
     return {
       uri: url,
-      title: title || url,
-      description,
+      title: decodeHtmlEntities(title) || url,
+      description: decodeHtmlEntities(description),
       thumbUrl: thumbUrl || undefined,
     };
   } catch {
@@ -499,8 +507,10 @@ async function postToBluesky(env: Env, item: StoredItem): Promise<string> {
       $type: 'app.bsky.embed.external',
       external: {
         uri: item.url,
-        title: preview.title || item.title,
-        description: preview.description || item.description || '',
+        title: preview.title || decodeHtmlEntities(item.title),
+        description:
+          preview.description ||
+          (item.description ? decodeHtmlEntities(item.description) : ''),
         ...(thumb ? { thumb } : {}),
       },
     };
@@ -535,8 +545,9 @@ async function postToBluesky(env: Env, item: StoredItem): Promise<string> {
     throw new Error('Bluesky response did not confirm the published post');
   }
 
+  const title = decodeHtmlEntities(item.title);
   console.log(
-    `Published to Bluesky: ${item.title} (${item.url}) uri=${created.uri}`,
+    `Published to Bluesky: ${title} (${item.url}) uri=${created.uri}`,
   );
   return created.uri;
 }
@@ -587,8 +598,9 @@ export async function publishItem(
     } catch (error) {
       allSucceeded = false;
       const reason = error instanceof Error ? error.message : String(error);
+      const title = decodeHtmlEntities(item.title);
       console.error(
-        `Publish attempt failed: target=${target} title="${item.title}" url=${item.url} postId=${postId ?? 'none'} reason=${reason}`,
+        `Publish attempt failed: target=${target} title="${title}" url=${item.url} postId=${postId ?? 'none'} reason=${reason}`,
         reason,
       );
       console.error(error);

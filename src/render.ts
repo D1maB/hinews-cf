@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from './feeds.js';
 import type { FeedConfig, StoredItem } from './types.js';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -49,6 +50,10 @@ export function formatSyncDate(value: string | null | undefined): string {
 }
 
 export function renderItem(item: StoredItem, isNextToPost = false): string {
+  const title = decodeHtmlEntities(item.title);
+  const description = item.description
+    ? decodeHtmlEntities(item.description)
+    : null;
   const published = formatDate(item.published_at);
   const scoreValue = item.score != null ? Number(item.score) : null;
   const scoreClass =
@@ -82,12 +87,12 @@ export function renderItem(item: StoredItem, isNextToPost = false): string {
   const status = item.status
     ? `<div class="status">Status: ${escapeHtml(item.status)}</div>`
     : '';
-  const excerpt = item.description
-    ? `<div class="excerpt">${escapeHtml(item.description)}</div>`
+  const excerpt = description
+    ? `<div class="excerpt">${escapeHtml(description)}</div>`
     : '';
 
   return `<li${isNextToPost ? ' class="next"' : ''}>
-  <a href="${escapeHtml(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
+  <a href="${escapeHtml(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>
   ${excerpt}
   <div class="meta">${nextBadge}${score}${time}${created}${scheduled}</div>
   ${source}

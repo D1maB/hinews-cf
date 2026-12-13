@@ -58,6 +58,37 @@ test('publishScheduled posts to Telegram when configured', async (t) => {
   assert.equal(item?.telegram_post_id, '1');
 });
 
+test('publishScheduled decodes HTML entities in Telegram post text', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const db = createFakeDb([
+    scheduledItem({
+      title: 'Rocky&#039;s big GPU &amp; CPU launch',
+      description: 'It&#39;s a &quot;great&quot; day.',
+    }),
+  ]);
+  const env: Env = {
+    DB: db,
+    TELEGRAM_ENABLED: true,
+    TELEGRAM_BOT_TOKEN: 'test-token',
+    TELEGRAM_CHAT_ID: '123456',
+  };
+
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  installFetch(t, async (input, init) => {
+    calls.push({ url: String(input), init });
+    return jsonResponse({ ok: true, result: { message_id: 1 } });
+  });
+
+  const result = await publishScheduled(env);
+
+  assert.equal(result.published, 1);
+  const body = JSON.parse(String(calls[0]?.init?.body)) as { text: string };
+  assert.equal(
+    body.text,
+    `Rocky's big GPU & CPU launch\n\nIt's a "great" day.\n\nhttps://example.com/test`,
+  );
+});
+
 test('publishScheduled does nothing when no items are due', async (t) => {
   t.mock.method(console, 'log', () => {});
   const db = createFakeDb();
@@ -469,4 +500,59 @@ test('retries Bluesky when marked published but post uri is missing', async (t) 
   assert.equal(item?.status, 'published');
   assert.equal(item?.bsky_published, 1);
   assert.equal(item?.bsky_post_uri, 'at://did:plc:test/app.bsky.feed.post/1');
+});
+
+test('publishScheduled decodes HTML entities in Bluesky post text', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const db = createFakeDb([
+    scheduledItem({
+      title: 'Rocky&#039;s big GPU &amp; CPU launch',
+      description: 'It&#39;s a &quot;great&quot; day.',
+    }),
+  ]);
+  const env: Env = {
+    DB: db,
+    BSKY_ENABLED: true,
+    BSKY_HANDLE: 'hinews.bsky.social',
+    BSKY_APP_PASSWORD: 'app-password',
+  };
+
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, init });
+      if (url.includes('com.atproto.server.createSession')) {
+        return jsonResponse({
+          accessJwt: 'bsky-access-token',
+          refreshJwt: 'bsky-refresh-token',
+          did: 'did:plc:test',
+        });
+      }
+      if (url.includes('com.atproto.repo.createRecord')) {
+        return jsonResponse({
+          uri: 'at://did:plc:test/app.bsky.feed.post/1',
+          cid: 'bafytest',
+        });
+      }
+      return new Response('', { status: 404 });
+    },
+  );
+
+  const result = await publishScheduled(env);
+
+  assert.equal(result.published, 1);
+  const postCall = calls.find((call) =>
+    call.url.includes('com.atproto.repo.createRecord'),
+  );
+  assert.ok(postCall);
+  const postBody = JSON.parse(String(postCall?.init?.body)) as {
+    record: { text: string };
+  };
+  assert.equal(
+    postBody.record.text,
+    `Rocky's big GPU & CPU launch\n\nhttps://example.com/test`,
+  );
 });

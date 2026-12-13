@@ -69,6 +69,45 @@ export function getFeeds(
   return applyLocalFeedsUrl(DEFAULT_FEEDS, env.LOCAL_FEEDS_URL);
 }
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  nbsp: ' ',
+  ndash: '\u2013',
+  mdash: '\u2014',
+  hellip: '\u2026',
+  rsquo: '\u2019',
+  lsquo: '\u2018',
+  rdquo: '\u201D',
+  ldquo: '\u201C',
+};
+
+/** Decode common HTML entities and numeric character references. */
+export function decodeHtmlEntities(value: string): string {
+  if (!value || !value.includes('&')) return value;
+  return value.replace(
+    /&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g,
+    (match, entity: string) => {
+      if (entity[0] === '#') {
+        const code =
+          entity[1]?.toLowerCase() === 'x'
+            ? Number.parseInt(entity.slice(2), 16)
+            : Number.parseInt(entity.slice(1), 10);
+        if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
+        try {
+          return String.fromCodePoint(code);
+        } catch {
+          return match;
+        }
+      }
+      return NAMED_HTML_ENTITIES[entity.toLowerCase()] ?? match;
+    },
+  );
+}
+
 /** Cut text at the last sentence boundary that fits within `maxLength`. */
 export function truncateToSentence(
   text: string,
