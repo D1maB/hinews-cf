@@ -2,6 +2,7 @@ import { getFeeds } from './feeds.js';
 import {
   listItems,
   getLastSync,
+  getLastSyncItemCount,
   deleteOldItems,
   getNextToPublish,
   sortByScheduled,
@@ -16,10 +17,18 @@ async function handleRequest(env: Env): Promise<Response> {
     const feeds = getFeeds(env);
     const items = await listItems(env.DB);
     const lastSync = await getLastSync(env.DB);
+    const lastSyncItemCount = await getLastSyncItemCount(env.DB);
     const allItems = sortByScheduled(items);
     const nextToPostUrl = getNextToPublish(items)?.url ?? null;
     return new Response(
-      renderPage(feeds, items.length, lastSync, allItems, nextToPostUrl),
+      renderPage(
+        feeds,
+        items.length,
+        lastSync,
+        lastSyncItemCount,
+        allItems,
+        nextToPostUrl,
+      ),
       {
         headers: { 'content-type': 'text/html;charset=UTF-8' },
       },

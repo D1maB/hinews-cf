@@ -168,8 +168,22 @@ export async function getLastSync(db: Database): Promise<string | null> {
   return getMeta(db, 'last_sync_at');
 }
 
-export async function setLastSync(db: Database, value: string): Promise<void> {
+export async function getLastSyncItemCount(
+  db: Database,
+): Promise<number | null> {
+  const value = await getMeta(db, 'last_sync_item_count');
+  if (value == null) return null;
+  const count = Number.parseInt(value, 10);
+  return Number.isInteger(count) && count >= 0 ? count : null;
+}
+
+export async function setLastSync(
+  db: Database,
+  value: string,
+  itemCount: number,
+): Promise<void> {
   await setMeta(db, 'last_sync_at', value);
+  await setMeta(db, 'last_sync_item_count', String(itemCount));
 }
 
 export async function getLastScheduledAt(db: Database): Promise<string | null> {

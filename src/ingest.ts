@@ -293,7 +293,7 @@ export async function ingestNews(env: Env): Promise<IngestResult> {
     }
   }
 
-  await setLastSync(env.DB, new Date().toISOString());
+  await setLastSync(env.DB, new Date().toISOString(), inserted);
 
   return {
     inserted,

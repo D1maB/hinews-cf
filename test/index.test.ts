@@ -312,6 +312,17 @@ test('temporary ingest endpoint runs the same ingestion as the scheduled default
   assert.equal(result.inserted, 2);
 });
 
+test('index page shows the last sync item count', async () => {
+  const db = createFakeDb([]);
+  db.meta.set('last_sync_at', '2026-12-13T12:02:00.000Z');
+  db.meta.set('last_sync_item_count', '10');
+
+  const response = await worker.fetch(REQUEST, { DB: db });
+  const html = await response.text();
+
+  assert.match(html, /Last sync: 13 December 2026 12:02 \(10 posts added\)/);
+});
+
 test('renders stored item titles and descriptions with HTML entities decoded', async () => {
   const db = createFakeDb([
     {

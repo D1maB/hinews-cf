@@ -84,6 +84,17 @@ test('stores RSS feed items with AI-scored values', async (t) => {
   assert.equal(row?.status, 'scheduled');
 });
 
+test('stores the added item count with the last sync', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  mockRssFetch(t);
+  const db = createFakeDb();
+
+  await ingestNews(envWith(db));
+
+  assert.ok(db.meta.get('last_sync_at') != null);
+  assert.equal(db.meta.get('last_sync_item_count'), '2');
+});
+
 test('stores the same news URL only once', async (t) => {
   t.mock.method(console, 'log', () => {});
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

@@ -100,10 +100,17 @@ export function renderItem(item: StoredItem, isNextToPost = false): string {
 </li>`;
 }
 
+/** Suffix describing how many items the last sync added, if known. */
+function lastSyncItemCountSuffix(lastSyncItemCount: number | null): string {
+  if (lastSyncItemCount == null) return '';
+  return ` (${lastSyncItemCount} post${lastSyncItemCount === 1 ? '' : 's'} added)`;
+}
+
 export function renderPage(
   feeds: FeedConfig[],
   total: number,
   lastSync: string | null = null,
+  lastSyncItemCount: number | null = null,
   items: StoredItem[] = [],
   nextToPostUrl: string | null = null,
 ): string {
@@ -223,7 +230,7 @@ export function renderPage(
     <header>
       <h1>News</h1>
       <p class="subtitle">${total} stored headline${total === 1 ? '' : 's'} from ${feeds.length} sources via ${sourceLabel}.</p>
-      <p class="sync">Last sync: ${escapeHtml(formatSyncDate(lastSync) || 'never')}</p>
+      <p class="sync">Last sync: ${escapeHtml(formatSyncDate(lastSync) || 'never')}${lastSyncItemCountSuffix(lastSyncItemCount)}</p>
       <ul class="source-stats">${sourceStats}</ul>
     </header>
     <main class="list">

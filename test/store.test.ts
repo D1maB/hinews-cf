@@ -5,9 +5,12 @@ import {
   buildScheduledAt,
   deleteOldItems,
   getDueItems,
+  getLastSync,
+  getLastSyncItemCount,
   listNewItems,
   saveItems,
   scheduleScoredItems,
+  setLastSync,
 } from '../src/store.ts';
 import { createFakeDb } from './fake-db.ts';
 import type { NewItem } from '../src/types.ts';
@@ -23,6 +26,15 @@ function makeItem(overrides: Partial<NewItem> = {}): NewItem {
     ...overrides,
   };
 }
+
+test('setLastSync stores the sync time and added item count', async () => {
+  const db = createFakeDb();
+
+  await setLastSync(db, '2026-12-13T12:02:00.000Z', 10);
+
+  assert.equal(await getLastSync(db), '2026-12-13T12:02:00.000Z');
+  assert.equal(await getLastSyncItemCount(db), 10);
+});
 
 test('saveItems persists the description, target flags, and created_at', async () => {
   const db = createFakeDb();
