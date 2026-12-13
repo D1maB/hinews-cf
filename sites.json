@@ -3,7 +3,7 @@
     "id": "wccftech",
     "name": "Wccftech",
     "url": "https://wccftech.com/feed/",
-    "enabled": false
+    "enabled": true
   },
   {
     "id": "techpowerup",
@@ -15,18 +15,6 @@
     "id": "techspot",
     "name": "TechSpot",
     "url": "https://www.techspot.com/backend.xml",
-    "enabled": true
-  },
-  {
-    "id": "techradar-components",
-    "name": "TechRadar — components",
-    "url": "https://www.techradar.com/rss",
-    "enabled": true
-  },
-  {
-    "id": "tweaktown",
-    "name": "TweakTown",
-    "url": "https://www.tweaktown.com/news-feed/",
     "enabled": true
   }
 ]

@@ -77,8 +77,8 @@ test('stores RSS feed items with AI-scored values', async (t) => {
   assert.equal(db.rows.size, 2);
 
   const row = db.rows.get('https://wccftech.com/reviews/rtx-5090');
-  assert.equal(row?.feed_id, 'techpowerup');
-  assert.equal(row?.feed_name, 'TechPowerUp');
+  assert.equal(row?.feed_id, 'wccftech');
+  assert.equal(row?.feed_name, 'Wccftech');
   assert.equal(row?.score, 80);
   assert.equal(row?.description, 'A deep dive into the new flagship GPU.');
   assert.equal(row?.status, 'scheduled');
