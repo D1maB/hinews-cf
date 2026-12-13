@@ -3,7 +3,7 @@
     "id": "wccftech",
     "name": "Wccftech",
     "url": "https://wccftech.com/feed/",
-    "enabled": true
+    "enabled": false
   },
   {
     "id": "techpowerup",
@@ -33,7 +33,7 @@
     "id": "gamersnexus",
     "name": "GamersNexus",
     "url": "https://www.gamersnexus.net/rss.xml",
-    "enabled": false
+    "enabled": true
   },
   {
     "id": "tweaktown",
