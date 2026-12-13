@@ -25,7 +25,6 @@ test('skips social publishing outside production', async (t) => {
   ]);
   const env: Env = {
     DB: db,
-    ENVIRONMENT: 'development',
     BSKY_ENABLED: true,
     BSKY_HANDLE: 'hinews.bsky.social',
     BSKY_APP_PASSWORD: 'app-password',

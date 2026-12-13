@@ -93,7 +93,7 @@ test('renders every stored item from the database', async () => {
 
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type') ?? '', /^text\/html/);
-  assert.match(html, /7 stored headlines from 3 sources via RSS feeds/);
+  assert.match(html, /7 stored headlines from 4 sources via RSS feeds/);
 
   for (const row of rows) {
     assert.ok(html.includes(row.title), `missing ${row.title}`);
@@ -258,6 +258,7 @@ test('scheduled runs publish due items on the every-minute cron', async (t) => {
   ]);
   const env: Env = {
     DB: db,
+    ENVIRONMENT: 'production',
     BSKY_ENABLED: true,
     BSKY_HANDLE: 'hinews.bsky.social',
     BSKY_APP_PASSWORD: 'app-password',

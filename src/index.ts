@@ -53,7 +53,7 @@ function handleScheduled(
 ) {
   switch (controller.cron) {
     case '* * * * *':
-      if (env.ENVIRONMENT && env.ENVIRONMENT !== 'production') {
+      if (env.ENVIRONMENT !== 'production') {
         console.log('Skipping social publishing outside production');
         break;
       }
