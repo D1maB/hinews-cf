@@ -108,7 +108,7 @@ export function decodeHtmlEntities(value: string): string {
   );
 }
 
-/** Cut text at the last sentence boundary that fits within `maxLength`. */
+/** Cut text at the last sentence boundary that fits within `maxLength`, or at the last word boundary when none fits. */
 export function truncateToSentence(
   text: string,
   maxLength = MAX_DESCRIPTION_LENGTH,
@@ -121,7 +121,12 @@ export function truncateToSentence(
     sliced.lastIndexOf('!'),
     sliced.lastIndexOf('?'),
   );
-  return (lastIndex > 0 ? sliced.slice(0, lastIndex + 1) : sliced).trim();
+  if (lastIndex > 0) return sliced.slice(0, lastIndex + 1).trim();
+  // No sentence boundary fits; cut at the last word boundary so a word
+  // is not left half included.
+  const lastSpace = sliced.lastIndexOf(' ');
+  if (lastSpace > 0) return sliced.slice(0, lastSpace).trim();
+  return sliced.trim();
 }
 
 /** Check if a URL is accessible by making a HEAD request. */

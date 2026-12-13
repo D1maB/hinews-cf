@@ -39,6 +39,17 @@ test('truncateToSentence cuts at the last sentence boundary', () => {
   assert.equal(truncateToSentence('', 30), '');
 });
 
+test('truncateToSentence cuts at a word boundary when no sentence boundary fits', () => {
+  assert.equal(truncateToSentence('One two three four five', 12), 'One two');
+  assert.equal(
+    truncateToSentence(
+      'Hackers Are Mass-Exploiting A Critical Windows Vulnerability Discovered With AI, Forcing Microsoft To Issue Another Emergency Security Update',
+      136,
+    ),
+    'Hackers Are Mass-Exploiting A Critical Windows Vulnerability Discovered With AI, Forcing Microsoft To Issue Another Emergency Security',
+  );
+});
+
 test('rewrites feed URLs to local files when LOCAL_FEEDS_URL is set', () => {
   const feeds = getFeeds({
     FEEDS: JSON.stringify([
