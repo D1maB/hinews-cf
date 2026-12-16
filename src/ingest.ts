@@ -14,6 +14,7 @@ import {
   getLastScheduledAt,
   listNewItems,
   listStoredEmbeddings,
+  nextScheduleBaseTime,
   saveItems,
   scheduleScoredItems,
   setLastSync,
@@ -160,10 +161,7 @@ export async function ingestNews(env: Env): Promise<IngestResult> {
         env,
         freshCandidates.map((item) => ({ title: item.title, url: item.url })),
       );
-      const lastScheduledAt = await getLastScheduledAt(env.DB);
-      const baseTime = lastScheduledAt
-        ? new Date(lastScheduledAt).getTime()
-        : Date.now();
+      const baseTime = nextScheduleBaseTime(await getLastScheduledAt(env.DB));
 
       prepared = freshCandidates
         .map((item) => ({
@@ -255,10 +253,7 @@ export async function ingestNews(env: Env): Promise<IngestResult> {
   if (pendingNewItems.length > 0) {
     try {
       const scores = await scoreItems(env, pendingNewItems);
-      const lastScheduledAt = await getLastScheduledAt(env.DB);
-      const baseTime = lastScheduledAt
-        ? new Date(lastScheduledAt).getTime()
-        : Date.now();
+      const baseTime = nextScheduleBaseTime(await getLastScheduledAt(env.DB));
       const scoredPending = pendingNewItems.map((item) => ({
         url: item.url,
         score: scores.get(item.url) ?? 0,

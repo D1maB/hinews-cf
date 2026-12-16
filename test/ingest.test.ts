@@ -161,6 +161,31 @@ test('schedules ingested items within one 12 hour window', async (t) => {
   assert.ok(spread < 12 * 60 * 60 * 1000);
 });
 
+test('schedules new items no earlier than their added time', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  mockRssFetch(t);
+  const db = createFakeDb([
+    {
+      title: 'Old scheduled story',
+      url: 'https://example.com/old',
+      status: 'scheduled',
+      scheduled_at: '2020-01-01T00:00:00.000Z',
+    },
+  ]);
+
+  await ingestNews(envWith(db));
+
+  for (const row of db.rows.values()) {
+    if (row.status !== 'scheduled' || row.scheduled_at == null) continue;
+    if (row.created_at == null) continue;
+    assert.ok(
+      new Date(String(row.scheduled_at)).getTime() >=
+        new Date(String(row.created_at)).getTime(),
+      `scheduled_at ${row.scheduled_at} is before created_at ${row.created_at} for ${row.url}`,
+    );
+  }
+});
+
 test('skips sponsored results', async (t) => {
   t.mock.method(console, 'log', () => {});
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

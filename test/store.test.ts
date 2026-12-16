@@ -8,6 +8,7 @@ import {
   getLastSync,
   getLastSyncItemCount,
   listNewItems,
+  nextScheduleBaseTime,
   saveItems,
   scheduleScoredItems,
   setLastSync,
@@ -69,6 +70,21 @@ test('saveItems skips duplicate URLs and titles', async () => {
   assert.equal(db.rows.size, 1);
 });
 
+test('saveItems keeps scheduled_at not before created_at', async () => {
+  const db = createFakeDb();
+
+  const inserted = await saveItems(db, [
+    makeItem({ scheduledAt: '2020-01-01T00:00:00.000Z' }),
+  ]);
+
+  assert.equal(inserted, 1);
+  const row = db.rows.get('https://example.com/kitguru');
+  assert.equal(row?.status, 'scheduled');
+  assert.ok(row?.scheduled_at != null);
+  assert.ok(row?.created_at != null);
+  assert.equal(row.scheduled_at, row.created_at);
+});
+
 test('saveItems skips URLs that already exist in the database', async () => {
   const db = createFakeDb([
     {
@@ -105,6 +121,20 @@ test('buildScheduledAt schedules items randomly within the 12 hour window', () =
   assert.ok(first >= base);
   assert.ok(second >= base);
   assert.ok(second - base < 12 * 60 * 60 * 1000);
+});
+
+test('nextScheduleBaseTime uses now when the latest schedule is in the past', () => {
+  const now = new Date('2026-12-16T12:00:00.000Z').getTime();
+
+  assert.equal(nextScheduleBaseTime(null, now), now);
+  assert.equal(nextScheduleBaseTime('2026-12-16T10:00:00.000Z', now), now);
+});
+
+test('nextScheduleBaseTime keeps a future latest schedule as the base', () => {
+  const now = new Date('2026-12-16T12:00:00.000Z').getTime();
+  const future = new Date('2026-12-16T14:00:00.000Z').getTime();
+
+  assert.equal(nextScheduleBaseTime('2026-12-16T14:00:00.000Z', now), future);
 });
 
 test('getDueItems allows a 1-minute grace for cron delay', async () => {

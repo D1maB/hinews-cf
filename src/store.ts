@@ -72,6 +72,20 @@ const SCORE_AND_SCHEDULE_ITEM = `
   WHERE url = ? AND status = 'new'
 `;
 
+/** A scheduled time must never be earlier than the item's creation time. */
+function scheduledAtNotBeforeCreatedAt(
+  scheduledAt: string | null | undefined,
+  createdAt: string,
+): string | null {
+  if (scheduledAt == null) return null;
+  const scheduledTime = Date.parse(scheduledAt);
+  const createdTime = Date.parse(createdAt);
+  if (Number.isNaN(scheduledTime) || Number.isNaN(createdTime)) {
+    return scheduledAt;
+  }
+  return scheduledTime < createdTime ? createdAt : scheduledAt;
+}
+
 /**
  * Store new items, skipping URLs that already exist in the database.
  * Duplicate titles are still ignored by the database's unique constraint.
@@ -95,7 +109,10 @@ export async function saveItems(
 
   const createdAt = new Date().toISOString();
   const statements = newItems.map((item) => {
-    const scheduledAt = item.scheduledAt ?? null;
+    const scheduledAt = scheduledAtNotBeforeCreatedAt(
+      item.scheduledAt,
+      createdAt,
+    );
     const status = scheduledAt ? 'scheduled' : 'new';
     return db
       .prepare(INSERT_ITEM)
@@ -290,6 +307,20 @@ export function buildScheduledAt(baseTime: number, itemCount: number): string {
     itemCount > 0 ? Math.random() * SCHEDULE_WINDOW_MINUTES : 0;
   const scheduledTime = new Date(baseTime + offsetMinutes * 60 * 1000);
   return scheduledTime.toISOString();
+}
+
+/**
+ * Base time for new schedules: the latest existing schedule, or now,
+ * whichever is later. Prevents new schedules from landing in the past.
+ */
+export function nextScheduleBaseTime(
+  lastScheduledAt: string | null,
+  now: number = Date.now(),
+): number {
+  if (lastScheduledAt == null) return now;
+  const last = new Date(lastScheduledAt).getTime();
+  if (Number.isNaN(last)) return now;
+  return Math.max(last, now);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
