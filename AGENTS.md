@@ -35,7 +35,7 @@ Rules:
 
 - Write the summary in the imperative mood, lowercase, without a trailing period.
 - Keep the summary short (prefer under 50 characters, max 72).
-- Keep the body brief; add it only when needed for context, wrapped at 72 characters.
+- Keep the body to one short line (max 72 characters); add it only when needed for context.
 - Reference related issues in the footer (for example, `Closes #12`).
 
 ## Code style
