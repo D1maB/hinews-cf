@@ -7,6 +7,8 @@ const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const DEFAULT_AI_PROVIDER: AiProvider = 'google';
 export const DEFAULT_AI_SCORE_BATCH_SIZE = 20;
 export const DEFAULT_AI_SCORE_TIMEOUT_MS = 30_000;
+export const DEFAULT_AI_SCORE_RETRIES = 2;
+export const DEFAULT_AI_SCORE_RETRY_DELAY_MS = 15 * 60 * 1000;
 export const MIN_SCORE = 1;
 export const MAX_SCORE = 100;
 
@@ -20,6 +22,8 @@ export interface ScoreConfig {
   apiKey: string;
   batchSize: number;
   timeoutMs: number;
+  retries: number;
+  retryDelayMs: number;
 }
 
 export interface ScoreEnv {
@@ -30,6 +34,8 @@ export interface ScoreEnv {
   OPENROUTER_MODEL?: string;
   AI_SCORE_BATCH_SIZE?: string;
   AI_SCORE_TIMEOUT_MS?: string;
+  AI_SCORE_RETRIES?: string;
+  AI_SCORE_RETRY_DELAY_MS?: string;
 }
 
 interface ScoreResult {
@@ -74,11 +80,32 @@ function parseTimeoutMs(value: string | undefined): number {
   return timeoutMs;
 }
 
+function parseRetryCount(value: string | undefined): number {
+  if (value == null || value.trim() === '') return DEFAULT_AI_SCORE_RETRIES;
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error('AI_SCORE_RETRIES must be a non-negative integer');
+  }
+  return count;
+}
+
+function parseRetryDelayMs(value: string | undefined): number {
+  if (value == null || value.trim() === '')
+    return DEFAULT_AI_SCORE_RETRY_DELAY_MS;
+  const delayMs = Number(value);
+  if (!Number.isInteger(delayMs) || delayMs < 0) {
+    throw new Error('AI_SCORE_RETRY_DELAY_MS must be a non-negative integer');
+  }
+  return delayMs;
+}
+
 /** Read AI scoring configuration from environment variables. */
 export function getScoreConfig(env: ScoreEnv = {}): ScoreConfig {
   const provider = parseProvider(env.AI_PROVIDER);
   const batchSize = parseBatchSize(env.AI_SCORE_BATCH_SIZE);
   const timeoutMs = parseTimeoutMs(env.AI_SCORE_TIMEOUT_MS);
+  const retries = parseRetryCount(env.AI_SCORE_RETRIES);
+  const retryDelayMs = parseRetryDelayMs(env.AI_SCORE_RETRY_DELAY_MS);
 
   if (provider === 'openrouter') {
     return {
@@ -87,6 +114,8 @@ export function getScoreConfig(env: ScoreEnv = {}): ScoreConfig {
       model: requireValue(env.OPENROUTER_MODEL, 'OPENROUTER_MODEL'),
       batchSize,
       timeoutMs,
+      retries,
+      retryDelayMs,
     };
   }
 
@@ -96,6 +125,8 @@ export function getScoreConfig(env: ScoreEnv = {}): ScoreConfig {
     model: requireValue(env.GEMINI_MODEL, 'GEMINI_MODEL'),
     batchSize,
     timeoutMs,
+    retries,
+    retryDelayMs,
   };
 }
 
@@ -115,6 +146,10 @@ function buildScorePrompt(
     'Items:',
     list,
   ].join('\n');
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function requestGemini(
@@ -192,6 +227,33 @@ async function requestOpenRouter(
   } catch (error) {
     console.error('OpenRouter scoring failed:', errorMessage(error));
     return null;
+  }
+}
+
+/**
+ * Call the configured AI scoring request, retrying failed requests.
+ *
+ * A failed request (network error, timeout, or HTTP error) is retried
+ * `config.retries` times, waiting `config.retryDelayMs` between attempts.
+ * Returns null when every attempt fails.
+ */
+async function requestScoreBatch(
+  config: ScoreConfig,
+  prompt: string,
+): Promise<string | null> {
+  for (let attempt = 1; ; attempt++) {
+    const text =
+      config.provider === 'openrouter'
+        ? await requestOpenRouter(config, prompt)
+        : await requestGemini(config, prompt);
+
+    if (text !== null) return text;
+    if (attempt > config.retries) return null;
+
+    console.warn(
+      `AI scoring request failed (attempt ${attempt}/${config.retries + 1}); retrying in ${config.retryDelayMs}ms`,
+    );
+    await sleep(config.retryDelayMs);
   }
 }
 
@@ -278,10 +340,7 @@ export async function scoreItems(
   for (let start = 0; start < items.length; start += config.batchSize) {
     const batch = items.slice(start, start + config.batchSize);
     const prompt = buildScorePrompt(batch);
-    const text =
-      config.provider === 'openrouter'
-        ? await requestOpenRouter(config, prompt)
-        : await requestGemini(config, prompt);
+    const text = await requestScoreBatch(config, prompt);
 
     if (text === null) {
       throw new Error('AI scoring request failed');

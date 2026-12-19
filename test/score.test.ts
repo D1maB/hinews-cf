@@ -16,6 +16,8 @@ test('getScoreConfig reads provider config and supports gemini alias', () => {
       model: 'gemini-2.5-flash',
       batchSize: 20,
       timeoutMs: 30000,
+      retries: 2,
+      retryDelayMs: 900000,
     },
   );
 
@@ -32,7 +34,51 @@ test('getScoreConfig reads provider config and supports gemini alias', () => {
       model: 'openai/gpt-4.1-mini',
       batchSize: 5,
       timeoutMs: 30000,
+      retries: 2,
+      retryDelayMs: 900000,
     },
+  );
+
+  assert.deepEqual(
+    getScoreConfig({
+      AI_PROVIDER: 'google',
+      GEMINI_API_KEY: 'g-key',
+      GEMINI_MODEL: 'gemini-2.5-flash',
+      AI_SCORE_RETRIES: '3',
+      AI_SCORE_RETRY_DELAY_MS: '5000',
+    }),
+    {
+      provider: 'google',
+      apiKey: 'g-key',
+      model: 'gemini-2.5-flash',
+      batchSize: 20,
+      timeoutMs: 30000,
+      retries: 3,
+      retryDelayMs: 5000,
+    },
+  );
+});
+
+test('getScoreConfig rejects invalid retry settings', () => {
+  assert.throws(
+    () =>
+      getScoreConfig({
+        AI_PROVIDER: 'google',
+        GEMINI_API_KEY: 'g',
+        GEMINI_MODEL: 'm',
+        AI_SCORE_RETRIES: '-1',
+      }),
+    /AI_SCORE_RETRIES/,
+  );
+  assert.throws(
+    () =>
+      getScoreConfig({
+        AI_PROVIDER: 'google',
+        GEMINI_API_KEY: 'g',
+        GEMINI_MODEL: 'm',
+        AI_SCORE_RETRY_DELAY_MS: 'fast',
+      }),
+    /AI_SCORE_RETRY_DELAY_MS/,
   );
 });
 
@@ -133,4 +179,73 @@ test('scoreItems batches requests by AI_SCORE_BATCH_SIZE', async (t) => {
 
   assert.equal(calls, 2);
   assert.equal(scores.size, 3);
+});
+
+test('scoreItems retries a failed AI request and succeeds', async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    if (String(input).includes('generativelanguage.googleapis.com')) {
+      calls += 1;
+      if (calls === 1) {
+        return new Response('unavailable', { status: 503 });
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      { url: 'https://example.com/a', score: 80 },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response('', { status: 404 });
+  });
+
+  const scores = await scoreItems(
+    {
+      AI_PROVIDER: 'google',
+      GEMINI_API_KEY: 'k',
+      GEMINI_MODEL: 'm',
+      AI_SCORE_RETRIES: '1',
+      AI_SCORE_RETRY_DELAY_MS: '0',
+    } as never,
+    [{ title: 'A', url: 'https://example.com/a' }],
+  );
+
+  assert.equal(scores.get('https://example.com/a'), 80);
+  assert.equal(calls, 2);
+});
+
+test('scoreItems throws after exhausting AI request retries', async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls += 1;
+    return new Response('unavailable', { status: 503 });
+  });
+
+  await assert.rejects(
+    () =>
+      scoreItems(
+        {
+          AI_PROVIDER: 'google',
+          GEMINI_API_KEY: 'k',
+          GEMINI_MODEL: 'm',
+          AI_SCORE_RETRIES: '2',
+          AI_SCORE_RETRY_DELAY_MS: '0',
+        } as never,
+        [{ title: 'A', url: 'https://example.com/a' }],
+      ),
+    /AI scoring request failed/,
+  );
+  assert.equal(calls, 3);
 });

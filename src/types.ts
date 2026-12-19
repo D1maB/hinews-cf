@@ -80,6 +80,8 @@ export interface Env {
   OPENROUTER_MODEL?: string;
   AI_SCORE_BATCH_SIZE?: string;
   AI_SCORE_TIMEOUT_MS?: string;
+  AI_SCORE_RETRIES?: string;
+  AI_SCORE_RETRY_DELAY_MS?: string;
   MIN_SCORE_THRESHOLD?: string;
   DUPLICATE_PREVENTION_ENABLED?: string | boolean;
   EMBEDDING_MODEL?: string;

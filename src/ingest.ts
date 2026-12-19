@@ -201,14 +201,21 @@ export async function ingestNews(env: Env): Promise<IngestResult> {
               row.embedding !== null,
           );
 
+        // Embed all items concurrently; results are processed in input
+        // order afterwards so duplicate detection stays deterministic.
+        const embeddings = await Promise.all(
+          prepared.map(async (item) => {
+            const text = `${item.title}\n${item.description ?? ''}`.trim();
+            return { item, embedding: await embedText(embeddingConfig, text) };
+          }),
+        );
+
         const uniquePrepared: typeof prepared = [];
         let duplicateCount = 0;
-        for (const [index, item] of prepared.entries()) {
+        for (const [index, { item, embedding }] of embeddings.entries()) {
           console.log(
             `Embedding item ${index + 1}/${prepared.length}: ${item.url}`,
           );
-          const text = `${item.title}\n${item.description ?? ''}`.trim();
-          const embedding = await embedText(embeddingConfig, text);
           if (!embedding) {
             console.warn(`Embedding failed, keeping item: ${item.url}`);
             uniquePrepared.push({ ...item, embedding: null });

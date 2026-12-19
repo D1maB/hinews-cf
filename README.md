@@ -24,29 +24,31 @@ Copy the example environment file and fill in your credentials:
 cp .env.example .env
 ```
 
-| Variable                         | Purpose                                                      |
-| -------------------------------- | ------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`           | API token with the Edit Cloudflare Workers template          |
-| `CLOUDFLARE_ACCOUNT_ID`          | Optional, when the token can access multiple accounts        |
-| `BSKY_ENABLED`                   | Set to `true` to publish headlines to Bluesky                |
-| `BSKY_HANDLE`                    | Bluesky handle (e.g. user.bsky.social) used to publish       |
-| `BSKY_APP_PASSWORD`              | Bluesky app password used to publish                         |
-| `TELEGRAM_ENABLED`               | Set to `true` to publish headlines to Telegram               |
-| `TELEGRAM_BOT_TOKEN`             | Telegram bot token used to publish                           |
-| `TELEGRAM_CHAT_ID`               | Telegram chat/channel id used to publish                     |
-| `LOCAL_FEEDS_URL`                | Base URL for downloaded local feeds in development           |
-| `FEED_ITEM_LIMIT`                | Max items to keep from each feed (default `10`)              |
-| `AI_PROVIDER`                    | AI scoring provider: `google` (default) or `openrouter`      |
-| `GEMINI_API_KEY`                 | Gemini API key used when `AI_PROVIDER=google`                |
-| `GEMINI_MODEL`                   | Gemini model used for scoring                                |
-| `OPENROUTER_API_KEY`             | OpenRouter API key used when `AI_PROVIDER=openrouter`        |
-| `OPENROUTER_MODEL`               | OpenRouter model used for scoring                            |
-| `AI_SCORE_BATCH_SIZE`            | Items per AI scoring request (default `20`)                  |
-| `AI_SCORE_TIMEOUT_MS`            | Timeout per AI scoring request in ms (default `30000`)       |
-| `MIN_SCORE_THRESHOLD`            | Minimum AI score to save/schedule an item (default `70`)     |
-| `DUPLICATE_PREVENTION_ENABLED`   | Enable embedding-based duplicate prevention (`true`/`false`) |
-| `EMBEDDING_MODEL`                | Embedding model used for duplicate prevention                |
-| `DUPLICATE_SIMILARITY_THRESHOLD` | Cosine similarity threshold for duplicates (default `0.92`)  |
+| Variable                         | Purpose                                                           |
+| -------------------------------- | ----------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`           | API token with the Edit Cloudflare Workers template               |
+| `CLOUDFLARE_ACCOUNT_ID`          | Optional, when the token can access multiple accounts             |
+| `BSKY_ENABLED`                   | Set to `true` to publish headlines to Bluesky                     |
+| `BSKY_HANDLE`                    | Bluesky handle (e.g. user.bsky.social) used to publish            |
+| `BSKY_APP_PASSWORD`              | Bluesky app password used to publish                              |
+| `TELEGRAM_ENABLED`               | Set to `true` to publish headlines to Telegram                    |
+| `TELEGRAM_BOT_TOKEN`             | Telegram bot token used to publish                                |
+| `TELEGRAM_CHAT_ID`               | Telegram chat/channel id used to publish                          |
+| `LOCAL_FEEDS_URL`                | Base URL for downloaded local feeds in development                |
+| `FEED_ITEM_LIMIT`                | Max items to keep from each feed (default `10`)                   |
+| `AI_PROVIDER`                    | AI scoring provider: `google` (default) or `openrouter`           |
+| `GEMINI_API_KEY`                 | Gemini API key used when `AI_PROVIDER=google`                     |
+| `GEMINI_MODEL`                   | Gemini model used for scoring                                     |
+| `OPENROUTER_API_KEY`             | OpenRouter API key used when `AI_PROVIDER=openrouter`             |
+| `OPENROUTER_MODEL`               | OpenRouter model used for scoring                                 |
+| `AI_SCORE_BATCH_SIZE`            | Items per AI scoring request (default `20`)                       |
+| `AI_SCORE_TIMEOUT_MS`            | Timeout per AI scoring request in ms (default `30000`)            |
+| `AI_SCORE_RETRIES`               | Retries for a failed AI scoring request (default `2`)             |
+| `AI_SCORE_RETRY_DELAY_MS`        | Delay between AI scoring request retries in ms (default `900000`) |
+| `MIN_SCORE_THRESHOLD`            | Minimum AI score to save/schedule an item (default `70`)          |
+| `DUPLICATE_PREVENTION_ENABLED`   | Enable embedding-based duplicate prevention (`true`/`false`)      |
+| `EMBEDDING_MODEL`                | Embedding model used for duplicate prevention                     |
+| `DUPLICATE_SIMILARITY_THRESHOLD` | Cosine similarity threshold for duplicates (default `0.92`)       |
 
 `.env` is ignored by Git and Docker. `docker-compose` loads it automatically when run
 from the repository root. Commit only `.env.example`.
@@ -151,6 +153,13 @@ configured provider (`AI_PROVIDER`: `google` or `openrouter`), filtered by
 `MIN_SCORE_THRESHOLD`, optionally checked for near-duplicates with embeddings
 (`DUPLICATE_PREVENTION_ENABLED`), then saved with `scheduled_at` and `status='scheduled'`.
 Feeds that fail to respond are skipped.
+When duplicate prevention is enabled, embeddings are requested concurrently for all
+items that survive the score threshold, then duplicates are detected in item order.
+
+If an AI scoring request fails (network error, timeout, or HTTP error), it is retried up to
+`AI_SCORE_RETRIES` times, waiting `AI_SCORE_RETRY_DELAY_MS` between attempts (defaults:
+2 retries, 15 minutes). When every attempt fails, the run skips saving the affected items,
+and they are picked up again on the next ingestion.
 
 ## Database
 

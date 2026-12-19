@@ -286,11 +286,66 @@ test('does not save items when AI scoring fails', async (t) => {
     AI_PROVIDER: 'google',
     GEMINI_API_KEY: 'k',
     GEMINI_MODEL: 'gemini-2.5-flash',
+    AI_SCORE_RETRIES: '0',
   });
 
   assert.equal(inserted, 0);
   assert.equal(db.rows.size, 0);
   assert.ok(errors.some((line) => line.includes("Can't score/dedupe items")));
+});
+
+test('saves items when the first AI scoring request fails and the retry succeeds', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  let geminiCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('generativelanguage.googleapis.com')) {
+      geminiCalls += 1;
+      if (geminiCalls === 1) {
+        return new Response('unavailable', { status: 503 });
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      {
+                        url: 'https://wccftech.com/reviews/rtx-5090',
+                        score: 80,
+                      },
+                      {
+                        url: 'https://www.techpowerup.com/review/ryzen-9950x',
+                        score: 85,
+                      },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response(RSS_XML, { status: 200 });
+  });
+  const db = createFakeDb();
+
+  const { inserted } = await ingestNews({
+    DB: db,
+    AI_PROVIDER: 'google',
+    GEMINI_API_KEY: 'k',
+    GEMINI_MODEL: 'gemini-2.5-flash',
+    AI_SCORE_RETRIES: '1',
+    AI_SCORE_RETRY_DELAY_MS: '0',
+  });
+
+  assert.equal(geminiCalls, 2);
+  assert.equal(inserted, 2);
+  assert.equal(db.rows.size, 2);
 });
 
 test('skips deals and promo items', async (t) => {
@@ -424,4 +479,84 @@ test('skips near-duplicate items when embedding dedupe is enabled', async (t) =>
 
   assert.equal(inserted, 1);
   assert.equal(db.rows.size, 1);
+});
+
+test('embeds items concurrently when embedding dedupe is enabled', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+  let embedCalls = 0;
+  let resolveFirstEmbed: ((response: Response) => void) | undefined;
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes(':embedContent')) {
+      embedCalls += 1;
+      if (embedCalls === 1) {
+        return new Promise<Response>((resolve) => {
+          resolveFirstEmbed = resolve;
+        });
+      }
+      return new Response(
+        JSON.stringify({ embedding: { values: [0, 1, 0] } }),
+        { status: 200 },
+      );
+    }
+    if (url.includes('generativelanguage.googleapis.com')) {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      {
+                        url: 'https://wccftech.com/reviews/rtx-5090',
+                        score: 90,
+                      },
+                      {
+                        url: 'https://www.techpowerup.com/review/ryzen-9950x',
+                        score: 90,
+                      },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response(RSS_XML, { status: 200 });
+  });
+
+  const db = createFakeDb();
+  const env = {
+    DB: db,
+    AI_PROVIDER: 'google',
+    GEMINI_API_KEY: 'k',
+    GEMINI_MODEL: 'gemini-2.5-flash',
+    FEEDS: JSON.stringify([
+      { id: 'feed1', name: 'Feed 1', url: 'https://example.com/feed' },
+    ]),
+    DUPLICATE_PREVENTION_ENABLED: 'true',
+    EMBEDDING_MODEL: 'text-embedding-004',
+    DUPLICATE_SIMILARITY_THRESHOLD: '0.9',
+  } as Env;
+
+  const pending = ingestNews(env);
+  // The first embedding request is held pending; with concurrent
+  // embedding the second request must already have been sent.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(embedCalls, 2);
+
+  resolveFirstEmbed?.(
+    new Response(JSON.stringify({ embedding: { values: [1, 0, 0] } }), {
+      status: 200,
+    }),
+  );
+
+  const { inserted } = await pending;
+  assert.equal(inserted, 2);
+  assert.equal(db.rows.size, 2);
 });
