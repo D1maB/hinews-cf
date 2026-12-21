@@ -136,9 +136,16 @@ test('renders items grouped with next to post first, scheduled older to newer, p
 
   const html = await (await worker.fetch(REQUEST, { DB: db })).text();
 
-  const listMatch = html.match(/<ul class="items">([\s\S]*?)<\/ul>/);
-  const items = [...(listMatch?.[1] ?? '').matchAll(/<li[\s\S]*?<\/li>/g)].map(
-    (match) => match[0],
+  assert.match(html, /<h2 class="section-title">Scheduled<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Published<\/h2>/);
+  assert.doesNotMatch(html, /<h2 class="section-title">New<\/h2>/);
+
+  const sections = [
+    ...html.matchAll(/<section class="status-section">[\s\S]*?<\/section>/g),
+  ];
+  assert.equal(sections.length, 2);
+  const items = sections.flatMap((section) =>
+    [...section[0].matchAll(/<li[\s\S]*?<\/li>/g)].map((match) => match[0]),
   );
   assert.equal(items.length, 3);
   assert.match(items[0] ?? '', /Older scheduled/);
@@ -148,6 +155,60 @@ test('renders items grouped with next to post first, scheduled older to newer, p
   assert.match(items[2] ?? '', /Published story/);
   assert.doesNotMatch(items[1] ?? '', /Next to post/);
   assert.doesNotMatch(items[2] ?? '', /Next to post/);
+});
+
+test('renders items grouped into New, Scheduled, and Published sections', async () => {
+  const db = createFakeDb([
+    {
+      feed_id: 'kitguru',
+      feed_name: 'KitGuru',
+      title: 'Pending new item',
+      url: 'https://example.com/pending',
+      published_at: '2024-01-01T00:00:00.000Z',
+      status: 'new',
+      score: null,
+    },
+    {
+      feed_id: 'wccftech',
+      feed_name: 'Wccftech',
+      title: 'Scheduled item',
+      url: 'https://example.com/scheduled-item',
+      published_at: '2024-01-02T00:00:00.000Z',
+      scheduled_at: '2026-11-02T10:00:00.000Z',
+      status: 'scheduled',
+      score: 70,
+    },
+    {
+      feed_id: 'techpowerup',
+      feed_name: 'TechPowerUp',
+      title: 'Published item',
+      url: 'https://example.com/published-item',
+      published_at: '2024-01-03T00:00:00.000Z',
+      scheduled_at: '2026-11-03T09:00:00.000Z',
+      status: 'published',
+      score: 90,
+    },
+  ]);
+
+  const html = await (await worker.fetch(REQUEST, { DB: db })).text();
+
+  assert.match(html, /<h2 class="section-title">New<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Scheduled<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Published<\/h2>/);
+  assert.ok(
+    html.indexOf('<h2 class="section-title">New</h2>') <
+      html.indexOf('<h2 class="section-title">Scheduled</h2>'),
+  );
+  assert.ok(
+    html.indexOf('<h2 class="section-title">Scheduled</h2>') <
+      html.indexOf('<h2 class="section-title">Published</h2>'),
+  );
+
+  assert.ok(html.includes('Pending new item'));
+  assert.ok(html.includes('Scheduled item'));
+  assert.ok(html.includes('Published item'));
+  assert.ok(html.indexOf('Pending new item') < html.indexOf('Scheduled item'));
+  assert.ok(html.indexOf('Scheduled item') < html.indexOf('Published item'));
 });
 
 test('renders an empty page when the database has no items yet', async () => {

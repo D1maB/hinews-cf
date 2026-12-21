@@ -97,7 +97,8 @@ The app runs entirely in Docker, so you do not need Node.js installed on the hos
    `Skipping social publishing outside production` instead of posting.
 
 4. Open <http://localhost:8787>. The page lists every stored headline from all
-   configured sources, ordered by scheduled time.
+   configured sources, ordered by scheduled time, and groups them into `New`,
+   `Scheduled`, and `Published` sections.
 
 5. Follow the worker logs when needed:
 

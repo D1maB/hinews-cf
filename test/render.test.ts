@@ -1,8 +1,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatDate, formatSyncDate, renderItem } from '../src/render.ts';
+import {
+  formatDate,
+  formatSyncDate,
+  renderItem,
+  renderPage,
+} from '../src/render.ts';
 import type { StoredItem } from '../src/types.ts';
+
+function storedItem(overrides: Partial<StoredItem> = {}): StoredItem {
+  return {
+    feed_id: 'kitguru',
+    feed_name: 'KitGuru',
+    title: 'Story',
+    url: 'https://example.com/story',
+    published_at: null,
+    created_at: null,
+    score: null,
+    status: 'new',
+    scheduled_at: null,
+    description: null,
+    embedding: null,
+    telegram_published: 0,
+    bsky_published: 0,
+    telegram_post_id: null,
+    bsky_post_uri: null,
+    ...overrides,
+  };
+}
 
 test('formatDate renders dates in UTC', () => {
   assert.equal(formatDate('2026-11-02T23:30:00.000Z'), 'Nov 2, 2026');
@@ -71,4 +97,31 @@ test('renderItem decodes HTML entities in titles and descriptions', () => {
   assert.match(html, /Rocky&#39;s big GPU &amp; CPU launch/);
   assert.match(html, /It&#39;s a &quot;great&quot; day\./);
   assert.doesNotMatch(html, /&amp;#039;|&amp;#39;|&amp;quot;|&amp;amp;/);
+});
+
+test('renderPage groups items into New, Scheduled, and Published sections', () => {
+  const html = renderPage([], 3, null, null, [
+    storedItem({
+      title: 'Pending story',
+      url: 'https://example.com/pending',
+      status: 'new',
+    }),
+    storedItem({
+      title: 'Scheduled story',
+      url: 'https://example.com/scheduled',
+      status: 'scheduled',
+      scheduled_at: '2026-11-02T10:00:00.000Z',
+    }),
+    storedItem({
+      title: 'Published story',
+      url: 'https://example.com/published',
+      status: 'published',
+    }),
+  ]);
+
+  assert.match(html, /<h2 class="section-title">New<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Scheduled<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Published<\/h2>/);
+  assert.ok(html.indexOf('Pending story') < html.indexOf('Scheduled story'));
+  assert.ok(html.indexOf('Scheduled story') < html.indexOf('Published story'));
 });

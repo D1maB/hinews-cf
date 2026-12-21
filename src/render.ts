@@ -106,6 +106,63 @@ function lastSyncItemCountSuffix(lastSyncItemCount: number | null): string {
   return ` (${lastSyncItemCount} post${lastSyncItemCount === 1 ? '' : 's'} added)`;
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  new: 'New',
+  scheduled: 'Scheduled',
+  published: 'Published',
+};
+
+interface StatusSection {
+  label: string;
+  items: StoredItem[];
+}
+
+/** Group items into status sections: New, Scheduled, Published. */
+function groupItemsByStatus(items: StoredItem[]): StatusSection[] {
+  const buckets = new Map<string, StoredItem[]>();
+  for (const item of items) {
+    const status = item.status || 'new';
+    const bucket = buckets.get(status);
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      buckets.set(status, [item]);
+    }
+  }
+
+  const sections: StatusSection[] = [];
+  for (const [status, label] of Object.entries(STATUS_LABELS)) {
+    const bucket = buckets.get(status);
+    if (bucket) {
+      sections.push({ label, items: bucket });
+    }
+  }
+  for (const [status, bucket] of buckets) {
+    if (!(status in STATUS_LABELS)) {
+      sections.push({ label: status, items: bucket });
+    }
+  }
+  return sections;
+}
+
+/** Render the item list, grouped into status sections with headings. */
+function renderItemList(
+  items: StoredItem[],
+  nextToPostUrl: string | null,
+): string {
+  if (items.length === 0) {
+    return '<p class="empty">No stored items yet.</p>';
+  }
+  return groupItemsByStatus(items)
+    .map((section) => {
+      const list = `<ul class="items">${section.items
+        .map((item) => renderItem(item, item.url === nextToPostUrl))
+        .join('')}</ul>`;
+      return `<section class="status-section"><h2 class="section-title">${escapeHtml(section.label)}</h2>${list}</section>`;
+    })
+    .join('');
+}
+
 export function renderPage(
   feeds: FeedConfig[],
   total: number,
@@ -127,10 +184,7 @@ export function renderPage(
     })
     .join('');
 
-  const list =
-    items.length > 0
-      ? `<ul class="items">${items.map((item) => renderItem(item, item.url === nextToPostUrl)).join('')}</ul>`
-      : '<p class="empty">No stored items yet.</p>';
+  const list = renderItemList(items, nextToPostUrl);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -193,6 +247,14 @@ export function renderPage(
     .meta { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; flex-wrap: wrap; }
     .source { margin-top: 0.25rem; color: var(--muted); font-size: 0.75rem; }
     .status { margin-top: 0.25rem; color: var(--muted); font-size: 0.75rem; }
+    .section-title {
+      margin: 1rem 0 0.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
     .excerpt { margin: 0.2rem 0; color: var(--muted); font-size: 0.85rem; }
     .score {
       display: inline-block;
