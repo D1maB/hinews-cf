@@ -225,7 +225,7 @@ export function renderPage(
       line-height: 1.5;
     }
     .container { max-width: 72rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
-    header { margin-bottom: 2rem; }
+    header { margin-bottom: 15px; }
     h1 { margin: 0 0 0.25rem; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
     .subtitle { margin: 0; color: var(--muted); font-size: 0.95rem; }
     .sync { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
@@ -248,10 +248,10 @@ export function renderPage(
     .source { margin-top: 0.25rem; color: var(--muted); font-size: 0.75rem; }
     .status { margin-top: 0.25rem; color: var(--muted); font-size: 0.75rem; }
     .section-title {
-      margin: 1rem 0 0.5rem;
+      margin: 0 0 15px 0;
       font-size: 0.9rem;
       font-weight: 600;
-      color: var(--muted);
+      color: #1d4ed8;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
