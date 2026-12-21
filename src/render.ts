@@ -158,7 +158,8 @@ function renderItemList(
       const list = `<ul class="items">${section.items
         .map((item) => renderItem(item, item.url === nextToPostUrl))
         .join('')}</ul>`;
-      return `<section class="status-section"><h2 class="section-title">${escapeHtml(section.label)}</h2>${list}</section>`;
+      const title = `${section.label} (${section.items.length})`;
+      return `<section class="status-section"><h2 class="section-title">${escapeHtml(title)}</h2>${list}</section>`;
     })
     .join('');
 }

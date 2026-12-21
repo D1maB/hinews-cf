@@ -151,4 +151,5 @@ provider by title (1-100 for PC users/gamers interest), then scheduled.
   for example `Last sync: 13 December 2026 12:02 (10 posts added)`. The count is
   stored in the `last_sync_item_count` meta key.
 - The index page groups stored items into status sections labeled `New`,
-  `Scheduled`, and `Published`; each section lists its items in the usual order.
+  `Scheduled`, and `Published`; each section heading shows the item count,
+  and each section lists its items in the usual order.

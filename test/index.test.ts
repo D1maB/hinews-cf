@@ -136,9 +136,9 @@ test('renders items grouped with next to post first, scheduled older to newer, p
 
   const html = await (await worker.fetch(REQUEST, { DB: db })).text();
 
-  assert.match(html, /<h2 class="section-title">Scheduled<\/h2>/);
-  assert.match(html, /<h2 class="section-title">Published<\/h2>/);
-  assert.doesNotMatch(html, /<h2 class="section-title">New<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Scheduled \(2\)<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Published \(1\)<\/h2>/);
+  assert.doesNotMatch(html, /<h2 class="section-title">New \(/);
 
   const sections = [
     ...html.matchAll(/<section class="status-section">[\s\S]*?<\/section>/g),
@@ -192,16 +192,16 @@ test('renders items grouped into New, Scheduled, and Published sections', async 
 
   const html = await (await worker.fetch(REQUEST, { DB: db })).text();
 
-  assert.match(html, /<h2 class="section-title">New<\/h2>/);
-  assert.match(html, /<h2 class="section-title">Scheduled<\/h2>/);
-  assert.match(html, /<h2 class="section-title">Published<\/h2>/);
+  assert.match(html, /<h2 class="section-title">New \(1\)<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Scheduled \(1\)<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Published \(1\)<\/h2>/);
   assert.ok(
-    html.indexOf('<h2 class="section-title">New</h2>') <
-      html.indexOf('<h2 class="section-title">Scheduled</h2>'),
+    html.indexOf('<h2 class="section-title">New (1)</h2>') <
+      html.indexOf('<h2 class="section-title">Scheduled (1)</h2>'),
   );
   assert.ok(
-    html.indexOf('<h2 class="section-title">Scheduled</h2>') <
-      html.indexOf('<h2 class="section-title">Published</h2>'),
+    html.indexOf('<h2 class="section-title">Scheduled (1)</h2>') <
+      html.indexOf('<h2 class="section-title">Published (1)</h2>'),
   );
 
   assert.ok(html.includes('Pending new item'));

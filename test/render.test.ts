@@ -119,9 +119,9 @@ test('renderPage groups items into New, Scheduled, and Published sections', () =
     }),
   ]);
 
-  assert.match(html, /<h2 class="section-title">New<\/h2>/);
-  assert.match(html, /<h2 class="section-title">Scheduled<\/h2>/);
-  assert.match(html, /<h2 class="section-title">Published<\/h2>/);
+  assert.match(html, /<h2 class="section-title">New \(1\)<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Scheduled \(1\)<\/h2>/);
+  assert.match(html, /<h2 class="section-title">Published \(1\)<\/h2>/);
   assert.ok(html.indexOf('Pending story') < html.indexOf('Scheduled story'));
   assert.ok(html.indexOf('Scheduled story') < html.indexOf('Published story'));
 });
