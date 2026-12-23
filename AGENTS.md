@@ -98,7 +98,7 @@ All local infrastructure runs in Docker on Alpine:
   local database. All Gemini configuration comes from the repository-root `.env`
   file (do not use `.dev.vars`).
 - Deployment applies remote D1 migrations before `wrangler deploy`.
-- The production cron trigger (`0 */12 * * *`) runs the ingestion handler every 12
+- The production cron trigger (`0 */6 * * *`) runs the ingestion handler every 6
   hours. Local testing uses `/__scheduled`.
 - The `test` and `deploy` services run under their own profiles.
 - Add new infrastructure as compose services rather than host-level tooling.
@@ -128,7 +128,7 @@ All local infrastructure runs in Docker on Alpine:
 - `docker-compose up -d --build app` — build and start the worker in the background on
   port `8787`; local D1 migrations are applied automatically.
 - `docker-compose logs -f app` — follow the worker logs.
-- `curl "http://localhost:8787/__scheduled?cron=0+*/12+*+*+*"` — run the cron ingestion
+- `curl "http://localhost:8787/__scheduled?cron=0+*/6+*+*+*"` — run the cron ingestion
   handler locally.
 - `docker-compose down` — stop and remove the containers.
 - `docker-compose run --rm test` — run the test suite.

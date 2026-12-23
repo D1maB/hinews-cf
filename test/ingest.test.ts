@@ -146,7 +146,7 @@ test('stores nothing when RSS feeds fail to respond', async (t) => {
   assert.equal(db.rows.size, 0);
 });
 
-test('schedules ingested items within one 12 hour window', async (t) => {
+test('schedules ingested items within one 6 hour window', async (t) => {
   t.mock.method(console, 'log', () => {});
   mockRssFetch(t);
   const db = createFakeDb();
@@ -158,7 +158,7 @@ test('schedules ingested items within one 12 hour window', async (t) => {
   );
   assert.equal(times.length, 2);
   const spread = Math.max(...times) - Math.min(...times);
-  assert.ok(spread < 12 * 60 * 60 * 1000);
+  assert.ok(spread < 6 * 60 * 60 * 1000);
 });
 
 test('schedules new items no earlier than their added time', async (t) => {

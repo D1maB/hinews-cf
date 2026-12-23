@@ -233,7 +233,7 @@ test('scheduled runs store fresh items from RSS feeds', async (t) => {
       GEMINI_API_KEY: 'test-key',
       GEMINI_MODEL: 'gemini-2.5-flash',
     },
-    '0 */12 * * *',
+    '0 */6 * * *',
   );
 
   assert.equal(db.rows.size, 2);
@@ -262,7 +262,7 @@ test('scheduled runs append fresh items without clearing existing ones', async (
       GEMINI_API_KEY: 'test-key',
       GEMINI_MODEL: 'gemini-2.5-flash',
     },
-    '0 */12 * * *',
+    '0 */6 * * *',
   );
 
   assert.equal(db.rows.size, 3);

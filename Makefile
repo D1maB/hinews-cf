@@ -39,7 +39,7 @@ qa:
 	$(DOCKER_COMPOSE) run --rm tools sh -c "npx prettier --check . && npx eslint . && npx tsc --noEmit && npx tsx --test"
 
 cron:
-	curl "http://localhost:8787/__scheduled?cron=0+*/12+*+*+*"
+	curl "http://localhost:8787/__scheduled?cron=0+*/6+*+*+*"
 
 ps:
 	$(DOCKER_COMPOSE) run --rm tools npx tsx scripts/post-item.ts $(PS_ITEM)
