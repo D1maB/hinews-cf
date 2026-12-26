@@ -145,7 +145,7 @@ above: `make up`, `make down`, `make logs`, `make build`, `make test`,
 Ingestion fetches and parses the configured RSS feeds listed in `sites.json` (or
 overridden by `FEEDS`). Use RSS/JSON feed parsing libraries rather than hand-rolled
 parsing where practical. New items are saved as `new`, scored by the configured AI
-provider by title (1-100 for PC users, tech, AI, gamers, and phone enthusiasts), then scheduled.
+provider by title (1-100 for PC users, tech, AI, gamers, and phone enthusiasts, with gaming news weighted higher), then scheduled.
 
 - The index page shows the last sync with the number of items added in that sync,
   for example `Last sync: 13 December 2026 12:02 (10 posts added)`. The count is

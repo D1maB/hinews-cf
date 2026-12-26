@@ -295,5 +295,10 @@ test('scoreItems prompt lists target audiences', async (t) => {
       'for interest to PC users, tech enthusiasts, AI enthusiasts, gamers, and phone enthusiasts',
     ),
   );
+  assert.ok(
+    prompt.includes(
+      'Gaming news should be scored higher than non-gaming news.',
+    ),
+  );
   assert.ok(prompt.includes('URL: https://example.com/a'));
 });

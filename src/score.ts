@@ -139,6 +139,7 @@ function buildScorePrompt(
 
   return [
     'Score each news item title for interest to PC users, tech enthusiasts, AI enthusiasts, gamers, and phone enthusiasts from 1 to 100.',
+    'Gaming news should be scored higher than non-gaming news.',
     'Return only a JSON array. Each element must have:',
     '{ "url": "<exact url from input>", "score": <integer 1-100> }',
     'Do not include markdown fences or commentary.',

@@ -9,7 +9,7 @@
     "id": "techspot",
     "name": "TechSpot",
     "url": "https://www.techspot.com/backend.xml",
-    "enabled": true
+    "enabled": false
   },
   {
     "id": "androidauthority",
@@ -21,6 +21,12 @@
     "id": "digitaltrends",
     "name": "Digitaltrends",
     "url": "https://www.digitaltrends.com/feed/",
+    "enabled": true
+  },
+  {
+    "id": "pcgamer",
+    "name": "Pcgamer",
+    "url": "https://www.pcgamer.com/feeds.xml",
     "enabled": true
   }
 ]

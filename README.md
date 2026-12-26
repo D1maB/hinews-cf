@@ -149,7 +149,7 @@ to disable it without removing it from the list.
 
 On every ingestion the worker fetches each configured feed over HTTP and parses RSS/XML and
 JSON feed entries using libraries (`fast-xml-parser` for XML, built-in JSON parsing for JSON
-feeds). New items are scored by AI based on title interest for PC users, tech enthusiasts, AI enthusiasts, gamers, and phone enthusiasts (1-100) using the
+feeds). New items are scored by AI based on title interest for PC users, tech enthusiasts, AI enthusiasts, gamers, and phone enthusiasts (1-100, with gaming news weighted higher) using the
 configured provider (`AI_PROVIDER`: `google` or `openrouter`), filtered by
 `MIN_SCORE_THRESHOLD`, optionally checked for near-duplicates with embeddings
 (`DUPLICATE_PREVENTION_ENABLED`), then saved with `scheduled_at` and `status='scheduled'`.
