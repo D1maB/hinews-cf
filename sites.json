@@ -6,15 +6,21 @@
     "enabled": true
   },
   {
-    "id": "techpowerup",
-    "name": "TechPowerUp",
-    "url": "https://www.techpowerup.com/rss/news",
-    "enabled": true
-  },
-  {
     "id": "techspot",
     "name": "TechSpot",
     "url": "https://www.techspot.com/backend.xml",
+    "enabled": true
+  },
+  {
+    "id": "androidauthority",
+    "name": "Androidauthority",
+    "url": "https://www.androidauthority.com/feed/",
+    "enabled": true
+  },
+  {
+    "id": "digitaltrends",
+    "name": "Digitaltrends",
+    "url": "https://www.digitaltrends.com/feed/",
     "enabled": true
   }
 ]

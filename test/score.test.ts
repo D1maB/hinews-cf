@@ -249,3 +249,51 @@ test('scoreItems throws after exhausting AI request retries', async (t) => {
   );
   assert.equal(calls, 3);
 });
+
+test('scoreItems prompt lists target audiences', async (t) => {
+  let prompt = '';
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        contents: Array<{ parts: Array<{ text: string }> }>;
+      };
+      prompt = body.contents[0]?.parts[0]?.text ?? '';
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      { url: 'https://example.com/a', score: 80 },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    },
+  );
+
+  await scoreItems(
+    {
+      AI_PROVIDER: 'google',
+      GEMINI_API_KEY: 'k',
+      GEMINI_MODEL: 'm',
+    } as never,
+    [{ title: 'A', url: 'https://example.com/a' }],
+  );
+
+  assert.ok(
+    prompt.includes(
+      'for interest to PC users, tech enthusiasts, AI enthusiasts, gamers, and phone enthusiasts',
+    ),
+  );
+  assert.ok(prompt.includes('URL: https://example.com/a'));
+});
