@@ -3,6 +3,7 @@ import {
   listItems,
   getLastSync,
   getLastSyncItemCount,
+  getLastSyncStatus,
   deleteOldItems,
   getNextToPublish,
   sortByScheduled,
@@ -18,6 +19,7 @@ async function handleRequest(env: Env): Promise<Response> {
     const items = await listItems(env.DB);
     const lastSync = await getLastSync(env.DB);
     const lastSyncItemCount = await getLastSyncItemCount(env.DB);
+    const lastSyncStatus = await getLastSyncStatus(env.DB);
     const allItems = sortByScheduled(items);
     const nextToPostUrl = getNextToPublish(items)?.url ?? null;
     return new Response(
@@ -26,6 +28,7 @@ async function handleRequest(env: Env): Promise<Response> {
         items.length,
         lastSync,
         lastSyncItemCount,
+        lastSyncStatus,
         allItems,
         nextToPostUrl,
       ),

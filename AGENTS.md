@@ -148,8 +148,9 @@ parsing where practical. New items are saved as `new`, scored by the configured 
 provider by title (1-100 for PC users, tech, AI, gamers, and phone enthusiasts, with gaming news weighted higher), then scheduled.
 
 - The index page shows the last sync with the number of items added in that sync,
-  for example `Last sync: 13 December 2026 12:02 (10 posts added)`. The count is
-  stored in the `last_sync_item_count` meta key.
+  for example `Last sync: 13 December 2026 12:02 (10 posts added) - success`. The count is
+  stored in the `last_sync_item_count` meta key. If a sync fails, the last sync is
+  marked as failed and the index shows `Last sync: <date> - failed`.
 - The index page groups stored items into status sections labeled `New`,
   `Scheduled`, and `Published`; each section heading shows the item count,
   and each section lists its items in the usual order.

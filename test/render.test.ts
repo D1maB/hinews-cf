@@ -100,7 +100,7 @@ test('renderItem decodes HTML entities in titles and descriptions', () => {
 });
 
 test('renderPage groups items into New, Scheduled, and Published sections', () => {
-  const html = renderPage([], 3, null, null, [
+  const html = renderPage([], 3, null, null, null, [
     storedItem({
       title: 'Pending story',
       url: 'https://example.com/pending',
@@ -124,4 +124,20 @@ test('renderPage groups items into New, Scheduled, and Published sections', () =
   assert.match(html, /<h2 class="section-title">Published \(1\)<\/h2>/);
   assert.ok(html.indexOf('Pending story') < html.indexOf('Scheduled story'));
   assert.ok(html.indexOf('Scheduled story') < html.indexOf('Published story'));
+});
+
+test('renderPage appends the sync status to the last sync line', () => {
+  const html = renderPage([], 1, '2026-12-13T12:02:00.000Z', 10, 'success');
+
+  assert.match(
+    html,
+    /Last sync: 13 December 2026 12:02 \(10 posts added\) - success/,
+  );
+});
+
+test('renderPage shows a failed sync without a post count', () => {
+  const html = renderPage([], 1, '2026-12-13T12:02:00.000Z', null, 'failed');
+
+  assert.match(html, /Last sync: 13 December 2026 12:02 - failed/);
+  assert.doesNotMatch(html, /posts added/);
 });

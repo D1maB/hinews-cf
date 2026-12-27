@@ -1,4 +1,10 @@
-import type { Database, NewItem, PublishTarget, StoredItem } from './types.js';
+import type {
+  Database,
+  NewItem,
+  PublishTarget,
+  StoredItem,
+  SyncStatus,
+} from './types.js';
 
 const SCHEDULE_WINDOW_MINUTES = 4 * 60;
 
@@ -201,6 +207,27 @@ export async function setLastSync(
 ): Promise<void> {
   await setMeta(db, 'last_sync_at', value);
   await setMeta(db, 'last_sync_item_count', String(itemCount));
+  await setLastSyncStatus(db, 'success');
+}
+
+export async function getLastSyncStatus(
+  db: Database,
+): Promise<SyncStatus | null> {
+  const value = await getMeta(db, 'last_sync_status');
+  return value === 'success' || value === 'failed' ? value : null;
+}
+
+export async function setLastSyncStatus(
+  db: Database,
+  status: SyncStatus,
+): Promise<void> {
+  await setMeta(db, 'last_sync_status', status);
+}
+
+/** Record a failed sync: timestamp now, status 'failed', no item count. */
+export async function setLastSyncFailed(db: Database): Promise<void> {
+  await setLastSyncStatus(db, 'failed');
+  await setMeta(db, 'last_sync_at', new Date().toISOString());
 }
 
 export async function getLastScheduledAt(db: Database): Promise<string | null> {

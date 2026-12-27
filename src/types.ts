@@ -30,6 +30,9 @@ export interface NewItem {
 
 export type PublishTarget = 'telegram' | 'bluesky';
 
+/** Outcome of the last ingestion sync. */
+export type SyncStatus = 'success' | 'failed';
+
 export interface StoredItem {
   feed_id: string;
   feed_name: string;

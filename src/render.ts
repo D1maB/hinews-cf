@@ -1,5 +1,5 @@
 import { decodeHtmlEntities } from './feeds.js';
-import type { FeedConfig, StoredItem } from './types.js';
+import type { FeedConfig, StoredItem, SyncStatus } from './types.js';
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -106,6 +106,16 @@ function lastSyncItemCountSuffix(lastSyncItemCount: number | null): string {
   return ` (${lastSyncItemCount} post${lastSyncItemCount === 1 ? '' : 's'} added)`;
 }
 
+/** Suffix describing the outcome of the last sync. */
+function lastSyncStatusSuffix(
+  lastSyncStatus: SyncStatus | null,
+  lastSyncItemCount: number | null,
+): string {
+  if (lastSyncStatus === 'failed') return ' - failed';
+  const countSuffix = lastSyncItemCountSuffix(lastSyncItemCount);
+  return `${countSuffix} - success`;
+}
+
 const STATUS_LABELS: Record<string, string> = {
   new: 'New',
   scheduled: 'Scheduled',
@@ -169,6 +179,7 @@ export function renderPage(
   total: number,
   lastSync: string | null = null,
   lastSyncItemCount: number | null = null,
+  lastSyncStatus: SyncStatus | null = null,
   items: StoredItem[] = [],
   nextToPostUrl: string | null = null,
 ): string {
@@ -185,6 +196,9 @@ export function renderPage(
     })
     .join('');
 
+  const syncSuffix = lastSync
+    ? lastSyncStatusSuffix(lastSyncStatus, lastSyncItemCount)
+    : '';
   const list = renderItemList(items, nextToPostUrl);
   return `<!doctype html>
 <html lang="en">
@@ -293,7 +307,7 @@ export function renderPage(
     <header>
       <h1>News</h1>
       <p class="subtitle">${total} stored headline${total === 1 ? '' : 's'} from ${feeds.length} sources via ${sourceLabel}.</p>
-      <p class="sync">Last sync: ${escapeHtml(formatSyncDate(lastSync) || 'never')}${lastSyncItemCountSuffix(lastSyncItemCount)}</p>
+      <p class="sync">Last sync: ${escapeHtml(formatSyncDate(lastSync) || 'never')}${syncSuffix}</p>
       <ul class="source-stats">${sourceStats}</ul>
     </header>
     <main class="list">

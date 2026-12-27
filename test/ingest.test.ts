@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
 import { ingestNews } from '../src/ingest.ts';
+import {
+  getLastSync,
+  getLastSyncItemCount,
+  getLastSyncStatus,
+} from '../src/store.ts';
 import { createFakeDb } from './fake-db.ts';
 import type { Env } from '../src/types.ts';
 
@@ -559,4 +564,19 @@ test('embeds items concurrently when embedding dedupe is enabled', async (t) => 
   const { inserted } = await pending;
   assert.equal(inserted, 2);
   assert.equal(db.rows.size, 2);
+});
+
+test('ingestNews marks the sync as failed when ingest config is invalid', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const db = createFakeDb();
+  const env = {
+    DB: db,
+    MIN_SCORE_THRESHOLD: 'not-a-number',
+  } as Env;
+
+  await assert.rejects(() => ingestNews(env), /MIN_SCORE_THRESHOLD/);
+
+  assert.equal(await getLastSyncStatus(db), 'failed');
+  assert.ok((await getLastSync(db)) != null);
+  assert.equal(await getLastSyncItemCount(db), null);
 });

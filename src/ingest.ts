@@ -18,6 +18,7 @@ import {
   saveItems,
   scheduleScoredItems,
   setLastSync,
+  setLastSyncFailed,
 } from './store.js';
 import type { Env, FeedConfig, NewItem } from './types.js';
 
@@ -103,7 +104,7 @@ function logAppEnv(env: Env): void {
 }
 
 /** Fetch the latest news from RSS feeds and store new headlines. */
-export async function ingestNews(env: Env): Promise<IngestResult> {
+async function performIngest(env: Env): Promise<IngestResult> {
   logAppEnv(env);
   const sources = getFeeds(env);
   const feedItemLimit = parseFeedItemLimit(env.FEED_ITEM_LIMIT);
@@ -310,4 +311,20 @@ export async function ingestNews(env: Env): Promise<IngestResult> {
       description: item.description,
     })),
   };
+}
+
+/**
+ * Fetch the latest news from RSS feeds and store new headlines.
+ *
+ * On failure the last sync is marked as failed so the index can report it.
+ */
+export async function ingestNews(env: Env): Promise<IngestResult> {
+  try {
+    return await performIngest(env);
+  } catch (error) {
+    if (env.DB) {
+      await setLastSyncFailed(env.DB);
+    }
+    throw error;
+  }
 }

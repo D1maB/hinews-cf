@@ -7,11 +7,13 @@ import {
   getDueItems,
   getLastSync,
   getLastSyncItemCount,
+  getLastSyncStatus,
   listNewItems,
   nextScheduleBaseTime,
   saveItems,
   scheduleScoredItems,
   setLastSync,
+  setLastSyncFailed,
 } from '../src/store.ts';
 import { createFakeDb } from './fake-db.ts';
 import type { NewItem } from '../src/types.ts';
@@ -35,6 +37,17 @@ test('setLastSync stores the sync time and added item count', async () => {
 
   assert.equal(await getLastSync(db), '2026-12-13T12:02:00.000Z');
   assert.equal(await getLastSyncItemCount(db), 10);
+  assert.equal(await getLastSyncStatus(db), 'success');
+});
+
+test('setLastSyncFailed records a failed status with a sync time', async () => {
+  const db = createFakeDb();
+
+  await setLastSyncFailed(db);
+
+  assert.equal(await getLastSyncStatus(db), 'failed');
+  assert.ok((await getLastSync(db)) != null);
+  assert.equal(await getLastSyncItemCount(db), null);
 });
 
 test('saveItems persists the description, target flags, and created_at', async () => {

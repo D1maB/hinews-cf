@@ -382,7 +382,10 @@ test('index page shows the last sync item count', async () => {
   const response = await worker.fetch(REQUEST, { DB: db });
   const html = await response.text();
 
-  assert.match(html, /Last sync: 13 December 2026 12:02 \(10 posts added\)/);
+  assert.match(
+    html,
+    /Last sync: 13 December 2026 12:02 \(10 posts added\) - success/,
+  );
 });
 
 test('renders stored item titles and descriptions with HTML entities decoded', async () => {
