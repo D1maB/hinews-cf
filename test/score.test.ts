@@ -297,7 +297,7 @@ test('scoreItems prompt lists target audiences', async (t) => {
   );
   assert.ok(
     prompt.includes(
-      'Gaming news should be scored higher than non-gaming news.',
+      'Apply the category priority map when choosing scores: AI 30%, Software 25%, Hardware 20%, Gaming 20%, Other 5%.',
     ),
   );
   assert.ok(prompt.includes('URL: https://example.com/a'));
