@@ -112,7 +112,7 @@ test('saveItems skips URLs that already exist in the database', async () => {
   assert.ok(db.rows.has('https://example.com/fresh'));
 });
 
-test('buildScheduledAt schedules items randomly within the 6 hour window', () => {
+test('buildScheduledAt schedules items randomly within the 4 hour window', () => {
   const base = new Date('2026-11-24T17:00:00.000Z').getTime();
 
   const first = new Date(buildScheduledAt(base, 1)).getTime();
@@ -120,7 +120,7 @@ test('buildScheduledAt schedules items randomly within the 6 hour window', () =>
 
   assert.ok(first >= base);
   assert.ok(second >= base);
-  assert.ok(second - base < 6 * 60 * 60 * 1000);
+  assert.ok(second - base < 4 * 60 * 60 * 1000);
 });
 
 test('nextScheduleBaseTime uses now when the latest schedule is in the past', () => {
