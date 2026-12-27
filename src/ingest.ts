@@ -253,7 +253,8 @@ async function performIngest(env: Env): Promise<IngestResult> {
       console.log(`Saved ${inserted} new item(s) to DB`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.error(`Can't score/dedupe items, skipping save: ${message}`);
+      console.error(`Sync aborted, can't score/dedupe items: ${message}`);
+      throw error;
     }
   }
 
@@ -292,7 +293,8 @@ async function performIngest(env: Env): Promise<IngestResult> {
       console.log(`Scored and scheduled ${scheduled} pending item(s)`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.error(`Can't score pending items: ${message}`);
+      console.error(`Sync aborted, can't score pending items: ${message}`);
+      throw error;
     }
   }
 

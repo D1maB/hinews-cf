@@ -286,17 +286,26 @@ test('does not save items when AI scoring fails', async (t) => {
   });
   const db = createFakeDb();
 
-  const { inserted } = await ingestNews({
-    DB: db,
-    AI_PROVIDER: 'google',
-    GEMINI_API_KEY: 'k',
-    GEMINI_MODEL: 'gemini-2.5-flash',
-    AI_SCORE_RETRIES: '0',
-  });
+  await assert.rejects(
+    () =>
+      ingestNews({
+        DB: db,
+        AI_PROVIDER: 'google',
+        GEMINI_API_KEY: 'k',
+        GEMINI_MODEL: 'gemini-2.5-flash',
+        AI_SCORE_RETRIES: '0',
+      }),
+    /AI scoring request failed/,
+  );
 
-  assert.equal(inserted, 0);
   assert.equal(db.rows.size, 0);
-  assert.ok(errors.some((line) => line.includes("Can't score/dedupe items")));
+  assert.ok(
+    errors.some((line) =>
+      line.includes("Sync aborted, can't score/dedupe items"),
+    ),
+  );
+  assert.equal(await getLastSyncStatus(db), 'failed');
+  assert.equal(await getLastSyncItemCount(db), null);
 });
 
 test('saves items when the first AI scoring request fails and the retry succeeds', async (t) => {
