@@ -16,7 +16,7 @@ const AI_PROVIDERS = ['google', 'openrouter'] as const;
 
 /** Category priorities used when prompting the AI to score titles. */
 const CATEGORY_PRIORITY =
-  'AI 30%, Software 25%, Hardware 20%, Gaming 20%, Other 5%';
+  'AI 25%, Software 10%, Hardware 20%, Gaming 40%, Other 5%';
 
 export type AiProvider = (typeof AI_PROVIDERS)[number];
 
