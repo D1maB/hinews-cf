@@ -296,4 +296,9 @@ test('scoreItems prompt lists target audiences', async (t) => {
     ),
   );
   assert.ok(prompt.includes('URL: https://example.com/a'));
+  assert.ok(
+    prompt.includes(
+      'Give gaming news a slightly higher priority when choosing scores than other categories.',
+    ),
+  );
 });
