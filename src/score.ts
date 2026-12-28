@@ -14,10 +14,6 @@ export const MAX_SCORE = 100;
 
 const AI_PROVIDERS = ['google', 'openrouter'] as const;
 
-/** Category priorities used when prompting the AI to score titles. */
-const CATEGORY_PRIORITY =
-  'AI 25%, Software 10%, Hardware 20%, Gaming 40%, Other 5%';
-
 export type AiProvider = (typeof AI_PROVIDERS)[number];
 
 export interface ScoreConfig {
@@ -143,7 +139,6 @@ function buildScorePrompt(
 
   return [
     'Score each news item title for interest to PC users, tech enthusiasts, AI enthusiasts, gamers, and phone enthusiasts from 1 to 100.',
-    `Apply the category priority map when choosing scores: ${CATEGORY_PRIORITY}.`,
     'Return only a JSON array. Each element must have:',
     '{ "url": "<exact url from input>", "score": <integer 1-100> }',
     'Do not include markdown fences or commentary.',

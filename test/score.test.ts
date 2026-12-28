@@ -295,10 +295,5 @@ test('scoreItems prompt lists target audiences', async (t) => {
       'for interest to PC users, tech enthusiasts, AI enthusiasts, gamers, and phone enthusiasts',
     ),
   );
-  assert.ok(
-    prompt.includes(
-      'Apply the category priority map when choosing scores: AI 25%, Software 10%, Hardware 20%, Gaming 40%, Other 5%.',
-    ),
-  );
   assert.ok(prompt.includes('URL: https://example.com/a'));
 });
