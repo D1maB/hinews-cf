@@ -4,7 +4,7 @@ A minimal [Cloudflare Worker](https://developers.cloudflare.com/workers/) that f
 PC hardware and gaming news from the RSS feeds of a fixed list of sites, stores it in a D1
 database, renders the stored news, and publishes scheduled items to Telegram and Bluesky.
 
-A cron trigger ingests news every 4 hours, publishes due items every minute, and removes
+A cron trigger ingests news every 2 hours, publishes due items every minute, and removes
 published items weekly.
 
 Everything — development, tests, and deployment — runs in Docker on Alpine. Docker is
@@ -169,11 +169,11 @@ and there is a case-insensitive unique index on `title`, so the same story is ne
 twice even though ingestion runs repeatedly.
 
 Each ingestion appends new rows; existing rows are left in place. Newly stored items are
-spread randomly across the next 4-hour window. Items older than 24 hours (by
+spread randomly across the next 2-hour window. Items older than 24 hours (by
 `created_at`, the time the item was added to the database) are deleted by the daily
 cleanup cron.
 
-Cron triggers run publishing every minute, ingestion every 4 hours, and cleanup every
+Cron triggers run publishing every minute, ingestion every 2 hours, and cleanup every
 24 hours (`0 0 * * *`). Publishing only runs when `ENVIRONMENT=production`, so local runs
 cannot post to real social accounts.
 Locally, `wrangler dev --test-scheduled` exposes the same handler at `/__scheduled`; passing
@@ -243,7 +243,7 @@ full-page rendering.
 
    The deploy service applies remote migrations before running `wrangler deploy`.
 
-The deployed worker fetches RSS feeds and the cron trigger refreshes the database every 4
+The deployed worker fetches RSS feeds and the cron trigger refreshes the database every 2
 hours.
 
 To prefill the production database without waiting for the cron, run the deployed cron

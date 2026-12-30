@@ -6,7 +6,7 @@ import type {
   SyncStatus,
 } from './types.js';
 
-const SCHEDULE_WINDOW_MINUTES = 4 * 60;
+const SCHEDULE_WINDOW_MINUTES = 2 * 60;
 
 const INSERT_ITEM = `
   INSERT OR IGNORE INTO items (feed_id, feed_name, title, url, published_at, score, status, scheduled_at, description, embedding, created_at)
@@ -328,7 +328,7 @@ export async function scheduleScoredItems(
   );
 }
 
-/** Spread `itemCount` items randomly across the next 4-hour window. */
+/** Spread `itemCount` items randomly across the next 2-hour window. */
 export function buildScheduledAt(baseTime: number, itemCount: number): string {
   const offsetMinutes =
     itemCount > 0 ? Math.random() * SCHEDULE_WINDOW_MINUTES : 0;
