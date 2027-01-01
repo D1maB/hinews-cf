@@ -15,7 +15,7 @@
     "id": "androidauthority",
     "name": "Androidauthority",
     "url": "https://www.androidauthority.com/feed/",
-    "enabled": true
+    "enabled": false
   },
   {
     "id": "digitaltrends",

@@ -12,6 +12,13 @@ test('returns the built-in sources when no override is configured', () => {
   assert.deepEqual(getFeeds({}), DEFAULT_FEEDS);
 });
 
+test('built-in sources exclude feeds disabled in sites.json', () => {
+  assert.deepEqual(
+    DEFAULT_FEEDS.map((feed) => feed.id),
+    ['wccftech', 'digitaltrends', 'pcgamer'],
+  );
+});
+
 test('parses a JSON source list from the environment', () => {
   const feeds = getFeeds({
     FEEDS: JSON.stringify([
